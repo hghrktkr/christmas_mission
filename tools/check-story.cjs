@@ -78,6 +78,8 @@ const p = Object.assign(new Player(), {
     checkpoint = pos;
   },
 });
+const trees = [];
+const treeSize = { x: 24, y: 36, z: 25 };
 const api = {
   Player,
   GameMode: { Adventure: "Adventure" },
@@ -95,14 +97,22 @@ const api = {
       playerSpawn: { subscribe: (f) => (spawn = f) },
     },
     structureManager: {
-      get: (k) => snapshots.get(k),
+      get: (k) =>
+        ["edu:none", "edu:tree", "edu:decorated_tree"].includes(k) ? { id: k, size: treeSize } : snapshots.get(k),
       delete: (k) => snapshots.delete(k),
       createFromWorld(k, d, a, b, o) {
         assert.equal(o.includeEntities, false);
         assert.equal(o.saveMode, "World");
         snapshots.set(k, k);
       },
-      place() {
+      place(structure, dimension, position, options) {
+        if (structure.id) {
+          assert.equal(dimension, dim);
+          assert.deepEqual(position, { x: -865, y: 71, z: 731 });
+          assert.equal(options.includeEntities, false);
+          trees.push(structure.id);
+          return;
+        }
         restored++;
       },
     },
@@ -140,6 +150,7 @@ story.startStory(
 );
 spawn({ player: p, initialSpawn: true });
 assert.equal(scene, "opening");
+assert.deepEqual(trees, ["edu:none"]);
 const rules = api.world.gameRules,
   settings = moduleAt("managers/worldSettings");
 assert.equal(mode, "Adventure");
@@ -192,6 +203,7 @@ send("mission2");
 assert.equal(state(), "MISSION_1");
 send("mission2 confirm");
 assert.equal(state(), "MISSION2_INTRO");
+assert.equal(trees.at(-1), "edu:tree");
 assert.equal(npc.pos.z, 756);
 assert.equal(loc.y, 33);
 assert(story.load(p).missions.mission1.lv1);
@@ -229,12 +241,14 @@ timeouts.shift()();
 assert(!story.isRecovering());
 assert.equal(JSON.stringify(story.load(p)), before);
 send("mission3 confirm");
+assert.equal(trees.at(-1), "edu:decorated_tree");
 send("ready_3", npc);
 assert.equal(checkpoint.y, 80);
 spawn({ player: p, initialSpawn: false });
 assert.equal(scene, "mission3");
 send("ending confirm");
 assert.equal(state(), "ENDING");
+assert.equal(trees.at(-1), "edu:decorated_tree");
 change.cancel = false;
 beforeMode(change);
 assert(!change.cancel);
@@ -251,6 +265,26 @@ assert(story.ids.every((k) => story.load(p).missions[k].lv1));
 send("reset confirm");
 assert.equal(state(), "OPENING");
 assert.equal(resetCount, 4);
+assert.equal(trees.at(-1), "edu:none");
+const { syncTree } = moduleAt("managers/treeManager");
+const progress = story.load(p);
+progress.missions.mission1.lv1 = true;
+syncTree(progress);
+assert.equal(trees.at(-1), "edu:tree");
+const count = trees.length;
+progress.missions.mission1.lv2 = true;
+syncTree(progress);
+assert.equal(trees.length, count);
+progress.missions.mission2.lv1 = true;
+treeSize.x = 25;
+syncTree(progress);
+assert.equal(trees.length, count);
+treeSize.x = 24;
+syncTree(progress);
+assert.equal(trees.at(-1), "edu:decorated_tree");
+progress.missions.mission3.lv1 = true;
+syncTree(progress);
+assert.equal(trees.length, count + 1);
 assert.equal(mode, "Adventure");
 assert(rules.keepInventory);
 assert(!rules.showCoordinates);

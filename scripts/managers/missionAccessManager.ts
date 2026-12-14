@@ -1,7 +1,8 @@
+import { syncTree } from "./treeManager";
 import { ACTIVITY, setCheckpoint, restoreStage, isStopping } from "./recovery";
 import { BlockVolume, LocationInUnloadedChunkError, Player, Vector3, world, system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
-import { canStart, guide, arrived, placeTree, ids, levels, load } from "./storyManager";
+import { canStart, guide, arrived, ids, levels, load } from "./storyManager";
 import { setActionBar } from "../utils/message";
 import { fadeTp } from "../utils/teleport";
 import { Area, fireplaces, startButtons } from "../config/missionAccess";
@@ -23,7 +24,7 @@ function recordClear(player: Player, id: MissionId, lv: GameLevel): void {
   if (isMissionCleared(data.missions[id]) && states.indexOf(data.state) < states.indexOf(cleared)) data.state = cleared;
   player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
   if (lv === "lv1" && id !== "mission3") {
-    placeTree(id);
+    syncTree(data);
     openNearby(player, data);
     player.sendMessage(
       id === "mission1" ? "だんろに はいって こうじょうへ いこう！" : "だんろに はいって やかたに もどろう！"

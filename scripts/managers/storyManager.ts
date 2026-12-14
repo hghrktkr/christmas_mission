@@ -1,5 +1,6 @@
+import { syncTree } from "./treeManager";
 import { applySettings, watchSettings } from "./worldSettings";
-import { PlayerPermissionLevel, Player, system, world, Vector3 } from "@minecraft/server";
+import { PlayerPermissionLevel, Player, system, world } from "@minecraft/server";
 import { phaseLocations } from "../config/phaseLocations";
 import { ACTIVITY, cleanup, restoreControls, setCheckpoint, clearStop, requestStop, isStopping } from "./recovery";
 import { GameLevel } from "../config/gameConfig";
@@ -31,8 +32,6 @@ export function load(player: Player): StoryProgress {
 
 const intros = [S.MISSION1_INTRO, S.MISSION2_INTRO, S.MISSION3_INTRO];
 const playing = [S.MISSION_1, S.MISSION_2, S.MISSION_3];
-// 建築側の保存名と原点が確定したら登録する。
-const trees: Partial<Record<"mission1" | "mission2", { name: string; origin: Vector3 }>> = {};
 
 const santaType = "edu:santa_claus_red";
 let generation = 0;
@@ -120,11 +119,6 @@ export function canStart(player: Player, data: StoryProgress, id: MissionId) {
   return false;
 }
 
-export function placeTree(id: "mission1" | "mission2") {
-  const tree = trees[id];
-  if (tree) world.structureManager.place(tree.name, world.getDimension("overworld"), tree.origin);
-}
-
 function normalize(data: StoryProgress) {
   // 旧版の進行状態を Lv1 の記録と照合する。
   const missing = ids.findIndex((id) => !isMissionCleared(data.missions[id]));
@@ -163,6 +157,7 @@ function restore(player: Player, forceMove: boolean, showTitle: boolean) {
       const target = interrupted >= 0 && !forceMove ? playing[interrupted] : data.state;
       setCheckpoint(player, target, move);
       cleanup(player);
+      syncTree(data, forceMove || showTitle);
       player.setDynamicProperty(ACTIVITY, undefined);
       recovering = false;
       if (showTitle && (forceMove || data.state === S.OPENING)) title(data.state);
