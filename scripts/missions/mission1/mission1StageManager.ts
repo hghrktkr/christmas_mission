@@ -34,8 +34,10 @@ export class Mission1StageManager {
   public async runGame(player: Player): Promise<void> {
     const movement = player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
     try {
+      world.gameRules.showCoordinates = this.lv !== "lv1";
       await this.play(player);
     } finally {
+      world.gameRules.showCoordinates = false;
       if (player.isValid) {
         player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, movement);
         player.stopMusic();
@@ -341,22 +343,26 @@ export class Mission1StageManager {
   private async playLavaEffect(player: Player): Promise<void> {
     const { stageOrigin, stageOffset } = this.getData();
     const originBelow = offset(stageOrigin, { x: 0, y: -1, z: 0 });
-    const offsetBelow = offset(stageOffset, { x: 0, y: -1, z: 0 });
 
     // 溶岩の演出
     broadcastTitle("§cマグマだ！！");
     const volume = makeBlockVolume(stageOrigin, stageOffset);
-    const volumeBelow = makeBlockVolume(originBelow, offsetBelow);
+    const volumeBelow = makeBlockVolume(originBelow, stageOffset);
     const dimension = player.dimension;
-    dimension.fillBlocks(volumeBelow, MinecraftBlockTypes.Lava);
+    // Lv2 と立体ステージが重なるため、失敗演出後は元の床に戻す。
+    const snapshot = [...volume.getBlockLocationIterator(), ...volumeBelow.getBlockLocationIterator()].map((pos) => {
+      const block = dimension.getBlock(pos);
+      if (!block) throw new Error("Mission1 floor unavailable");
+      return { block, permutation: block.permutation };
+    });
     try {
+      dimension.fillBlocks(volumeBelow, MinecraftBlockTypes.Lava);
       dimension.fillBlocks(volume, MinecraftBlockTypes.Air);
       player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
       await system.waitTicks(40);
       if (player.isValid) player.applyDamage(200, { cause: EntityDamageCause.lava });
     } finally {
-      const volumeFix = makeBlockVolume(stageOrigin, offsetBelow);
-      dimension.fillBlocks(volumeFix, MinecraftBlockTypes.ChiseledStoneBricks);
+      for (const { block, permutation } of snapshot) block.setPermutation(permutation);
     }
   }
 
@@ -393,7 +399,7 @@ export class Mission1StageManager {
       if (!player.isValid) throw new Error("Player left");
     } finally {
       const startFix = offset(stageOrigin, { x: 0, y: 1, z: 0 });
-      const volumeFix = makeBlockVolume(startFix, { x: 8, y: 3, z: 8 });
+      const volumeFix = makeBlockVolume(startFix, { ...stageOffset, y: 3 });
       dimension.fillBlocks(volumeFix, MinecraftBlockTypes.Air, {
         blockFilter: { includeTypes: [MinecraftBlockTypes.Anvil] },
       });

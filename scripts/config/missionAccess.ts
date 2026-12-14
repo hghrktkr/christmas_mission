@@ -9,11 +9,11 @@ export interface Fireplace {
   arrivalYaw?: number;
 }
 
-// 仮座標。開始ボタン本体を指定し、仕分け用ボタンとは分ける。
+// 開始ボタン本体を指定し、仕分け用ボタンとは分ける。
 export const startButtons: Record<MissionId, Vector3> = {
-  mission1: { x: 5, y: 1, z: -4 },
+  mission1: { x: -814, y: 72, z: 750 },
   mission2: { x: -789, y: 34, z: 754 },
-  mission3: { x: 10, y: 1, z: 28 },
+  mission3: { x: -815, y: 81, z: 760 },
 };
 
 // 鉄格子の撤去範囲をそのまま進入判定に使う。

@@ -57,7 +57,7 @@ export const mission1Config: Record<GameLevel, Mission1Data> = {
     spawnPointRoom: roomSpawn,
     spawnPointStage: stageStart,
 
-    stageOrigin: { x: 0, y: -65, z: 0 },
+    stageOrigin: { x: -813, y: 70, z: 749 },
     stageOffset: { x: 9, y: 0, z: 9 },
 
     rule: {
@@ -72,10 +72,10 @@ export const mission1Config: Record<GameLevel, Mission1Data> = {
     spawnPointRoom: roomSpawn,
     spawnPointStage: stageStart,
 
-    stageOrigin: { x: 0, y: -65, z: 0 },
-    stageOffset: { x: 9, y: 0, z: 9 },
+    stageOrigin: { x: -811, y: 70, z: 743 },
+    stageOffset: { x: 13, y: 9, z: 21 },
     floorScan: {
-      offsets: [0, 4, 8],
+      offsets: [0, 4, 8, 9],
       blockIds: ["minecraft:green_concrete", "minecraft:red_concrete", "minecraft:yellow_concrete"],
     },
 

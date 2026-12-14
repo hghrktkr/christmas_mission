@@ -109,5 +109,7 @@ message.story.mission_restored=§eミッションを はじめから やりな�
 ## Ending
 message.story.all_cleared=§6クリスマスの じゅんびが おわった！
 title.story.ending=§6メリークリスマス！
-subtitle.story.ending=§fクリスマスだいさくせん だいせいこう！
+subtitle.story.ending=クリアおめでとう！
 
+
+dialog.santa.ready=わかった！

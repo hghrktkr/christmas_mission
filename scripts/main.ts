@@ -1,3 +1,4 @@
+import { startStory } from "./managers/storyManager";
 import { Player, system, world } from "@minecraft/server";
 import { buttonMission, chooseMission, watchFireplaces } from "./managers/missionAccessManager";
 import { MinecraftItemTypes } from "@minecraft/vanilla-data";
@@ -27,6 +28,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
 // 1ワールドで共有するステージは、リザルトを閉じるまで占有する。
 let active = false;
+startStory(() => active);
 watchFireplaces(() => active);
 world.afterEvents.buttonPush.subscribe(async ({ source, block }) => {
   if (active || !(source instanceof Player) || !source.isValid || block.dimension.id !== "minecraft:overworld") return;

@@ -1,36 +1,17 @@
 import { BlockVolume, LocationInUnloadedChunkError, Player, Vector3, world, system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
+import { canStart, guide, arrived, placeTree, ids, levels, load } from "./storyManager";
+import { setActionBar } from "../utils/message";
 import { fadeTp } from "../utils/teleport";
 import { Area, fireplaces, startButtons } from "../config/missionAccess";
 import { GameLevel } from "../config/gameConfig";
-import {
-  DEFAULT_STORY_PROGRESS,
-  isMissionCleared,
-  MissionId,
-  STORY_PROGRESS_PROPERTY,
-  StoryProgress,
-  StoryState,
-} from "../config/storyConfig";
+import { isMissionCleared, MissionId, STORY_PROGRESS_PROPERTY, StoryProgress, StoryState } from "../config/storyConfig";
 import { Mission1StageManager } from "../missions/mission1/mission1StageManager";
 import { Mission2Manager } from "../missions/mission2/mission2Manager";
 import { Mission3Manager } from "../missions/mission3/mission3Manager";
 
-const ids: MissionId[] = ["mission1", "mission2", "mission3"];
-const levels: GameLevel[] = ["lv1", "lv2", "lv3"];
 const clearedStates = [StoryState.MISSION1_CLEARED, StoryState.MISSION2_CLEARED, StoryState.MISSION3_CLEARED];
 const routes = ["mission1", "mission2"] as const;
-
-function load(player: Player): StoryProgress {
-  const raw = player.getDynamicProperty(STORY_PROGRESS_PROPERTY);
-  const data: StoryProgress = JSON.parse(raw === undefined ? JSON.stringify(DEFAULT_STORY_PROGRESS) : String(raw));
-  if (
-    !Object.values(StoryState).includes(data.state) ||
-    !ids.every((id) => levels.every((lv) => typeof data.missions?.[id]?.[lv] === "boolean"))
-  ) {
-    throw new Error("Invalid story progress");
-  }
-  return data;
-}
 
 function recordClear(player: Player, id: MissionId, lv: GameLevel): void {
   const data = load(player);
@@ -38,9 +19,10 @@ function recordClear(player: Player, id: MissionId, lv: GameLevel): void {
   data.missions[id][lv] = true;
   const cleared = clearedStates[ids.indexOf(id)];
   const states = Object.values(StoryState);
-  if (lv === "lv1" && states.indexOf(data.state) < states.indexOf(cleared)) data.state = cleared;
+  if (isMissionCleared(data.missions[id]) && states.indexOf(data.state) < states.indexOf(cleared)) data.state = cleared;
   player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
   if (lv === "lv1" && id !== "mission3") {
+    placeTree(id);
     openNearby(player, data);
     player.sendMessage(
       id === "mission1" ? "だんろに はいって こうじょうへ いこう！" : "だんろに はいって やかたに もどろう！"
@@ -50,9 +32,7 @@ function recordClear(player: Player, id: MissionId, lv: GameLevel): void {
 
 export async function chooseMission(player: Player, id: MissionId): Promise<void> {
   const data = load(player);
-  const previous = ids[ids.indexOf(id) - 1];
-  if (previous && !isMissionCleared(data.missions[previous])) {
-    player.sendMessage("まえの ミッションの レベル1を クリアしよう！");
+  if (!canStart(player, data, id)) {
     return;
   }
   const flags = data.missions[id];
@@ -67,7 +47,12 @@ export async function chooseMission(player: Player, id: MissionId): Promise<void
   if (!lv) return;
   const onClear = () => recordClear(player, id, lv);
   const Manager = { mission1: Mission1StageManager, mission2: Mission2Manager, mission3: Mission3Manager }[id];
-  await new Manager(lv, onClear).runGame(player);
+  setActionBar(player, "");
+  try {
+    await new Manager(lv, onClear).runGame(player);
+  } finally {
+    if (player.isValid) guide(player, load(player));
+  }
 }
 
 function contains([a, b]: Area, p: Vector3): boolean {
@@ -117,6 +102,7 @@ export function watchFireplaces(isBusy: () => boolean): void {
       moving = true;
       await fadeTp(player, destination);
       if (arrivalYaw !== undefined && player.isValid) player.setRotation({ x: 0, y: arrivalYaw });
+      if (player.isValid) arrived(player, load(player), id);
     } catch (error) {
       console.warn(String(error));
       if (moving && player.isValid) player.sendMessage("いどうできなかったよ。だんろに もういちど はいってね。");

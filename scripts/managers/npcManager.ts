@@ -69,7 +69,7 @@ export class NpcManager {
 
   static openDialogue(player: Player, npc: Entity, dialogueKey: string): boolean {
     if (!player.isValid || !npc.isValid) return false;
-    const command = npc.runCommand(`dialogue open @s @p[name=${player.name}] ${dialogueKey}`);
+    const command = npc.runCommand(`dialogue open @s @p[name="${player.name}"] ${dialogueKey}`);
     return command.successCount === 1;
   }
 

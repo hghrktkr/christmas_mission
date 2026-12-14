@@ -17,7 +17,21 @@
               "translate": "dialog.santa.mission2_intro.text"
             }
           ]
-        }
+        },
+        "buttons": [
+          {
+            "name": {
+              "rawtext": [
+                {
+                  "translate": "dialog.santa.ready"
+                }
+              ]
+            },
+            "commands": [
+              "/scriptevent edu:story ready_2"
+            ]
+          }
+        ]
       }
     ]
   }

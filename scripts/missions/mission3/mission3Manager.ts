@@ -70,6 +70,7 @@ export class Mission3Manager {
 
   public async runGame(player: Player): Promise<void> {
     try {
+      player.teleport(mission3Config.start);
       await this.play(player);
     } finally {
       this.isRunning = false;

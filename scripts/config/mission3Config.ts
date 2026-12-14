@@ -49,16 +49,17 @@ export const mission3Config = {
   dimensionId: "overworld",
 
   // ステージの座標
+  start: { x: -816, y: 80, z: 760 },
   origin: {
-    x: 1,
-    y: 0,
-    z: 30,
+    x: -835,
+    y: 80,
+    z: 743,
   } satisfies Vector3,
 
   offset: {
-    x: 19,
+    x: 18,
     y: 0,
-    z: 19,
+    z: 17,
   } satisfies Vector3,
 
   rules: {
