@@ -9,6 +9,11 @@
   },
   "modules": [
     {
+      "type": "data",
+      "uuid": "ab43975f-7582-491f-b761-b95383dc14af",
+      "version": [1, 0, 0]
+    },
+    {
       "description": "Script resources",
       "language": "javascript",
       "type": "script",

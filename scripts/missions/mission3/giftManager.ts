@@ -26,17 +26,13 @@ export class GiftManager {
       throw new Error("[GiftManager spawnGifts] プレゼントの配置可能数を超えています");
     }
 
-    while (gifts.length < giftCount) {
-      const x = Math.floor(mission3Config.origin.x + Math.random() * (mission3Config.offset.x + 1));
-      const z = Math.floor(mission3Config.origin.z + Math.random() * (mission3Config.offset.z + 1));
-
-      systemMessage(`[GiftManager spawnGifts] 選択した座標: (x: ${x}, z: ${z})`);
-
-      // すでに同じ座標のプレゼントが存在する場合はスキップ
-      if (gifts.some((gift) => gift.x === x && gift.z === z)) {
-        systemMessage(`[GiftManager spawnGifts] スキップ`);
-        continue;
-      }
+    // 空きマスから等確率で重複なしに選ぶ。
+    const cells = Array.from({ length: maxCount }, (_, index) => index);
+    const width = mission3Config.offset.x + 1;
+    for (let i = 0; i < giftCount; i++) {
+      const [cell] = cells.splice(Math.floor(Math.random() * cells.length), 1);
+      const x = Math.floor(mission3Config.origin.x + (cell % width));
+      const z = Math.floor(mission3Config.origin.z + Math.floor(cell / width));
 
       // 重複がないように色を選択
       const colors: (WrappingColor | RibbonColor)[] = ["blue", "green", "red", "yellow"];
@@ -59,10 +55,10 @@ export class GiftManager {
         const giftEntity = world
           .getDimension(mission3Config.dimensionId)
           .spawnEntity("edu:gift_box", { x: x, y: mission3Config.origin.y, z: z });
+        giftEntity.addTag("mission3_gift");
         giftEntity.setProperty("edu:gift_type", giftTypeIndex);
         giftEntity.triggerEvent("edu:physics_enabled");
         // クリーンアップ用タグ付与
-        giftEntity.addTag("mission3_gift");
         // 識別用タグ付与
         giftEntity.addTag(`mission3_gift_${this.gifts.length}`);
 
@@ -128,6 +124,7 @@ export class GiftManager {
    * エンティティに対応するGiftを取得する
    */
   public getGiftByEntity(entity: Entity): Gift | undefined {
+    if (!entity.isValid) return undefined;
     const idTag = entity.getTags().find((tag) => tag.startsWith("mission3_gift_"));
 
     if (!idTag) return undefined;

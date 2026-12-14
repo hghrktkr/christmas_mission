@@ -73,5 +73,5 @@ export const DEFAULT_STORY_PROGRESS: StoryProgress = {
  * ミッションのクリア状況を取得
  */
 export function isMissionCleared(clearData: MissionClearData): boolean {
-  return clearData.lv1 && clearData.lv2;
+  return clearData.lv1;
 }

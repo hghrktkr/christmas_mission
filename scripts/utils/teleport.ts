@@ -23,20 +23,21 @@ export async function fadeTp(
 
     await system.waitTicks(fadeTick + holdTick / 2);
 
+    if (!player.isValid) throw new Error("Player left");
     const success = player.tryTeleport(loc);
     if (!success) {
       throw new Error("テレポートに失敗しました");
     }
 
     await system.waitTicks(fadeTick + holdTick / 2);
+    if (!player.isValid) throw new Error("Player left");
   } finally {
+    isTeleporting.delete(player.id);
     if (player.isValid) {
       player.camera.clear();
       player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
       player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, true);
     }
-
-    isTeleporting.delete(player.id);
   }
 }
 
@@ -67,6 +68,7 @@ export async function entityWalk(
 
   for (let i = 0; i < totalSteps; i++) {
     tpLoc = Vector3Utils.add(tpLoc, step);
+    if (!entity.isValid) return;
     entity.teleport(tpLoc, { keepVelocity: true });
     await system.waitTicks(10);
   }

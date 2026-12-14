@@ -13,6 +13,11 @@ export interface Mission1Data {
    */
   stageOrigin: Vector3;
   stageOffset: Vector3;
+  // Lv3専用。stageOrigin.y を基準に、床の上の足元座標を抽選する。
+  floorScan?: {
+    offsets: number[];
+    blockIds: string[];
+  };
 
   // ルール
   rule: Mission1GameRule;
@@ -65,6 +70,10 @@ export const mission1Config: Record<GameLevel, Mission1Data> = {
 
     stageOrigin: { x: 0, y: -65, z: 0 },
     stageOffset: { x: 9, y: 0, z: 9 },
+    floorScan: {
+      offsets: [0, 4, 8],
+      blockIds: ["minecraft:green_concrete", "minecraft:red_concrete", "minecraft:yellow_concrete"],
+    },
 
     rule: {
       requiredSurvivals: 9,

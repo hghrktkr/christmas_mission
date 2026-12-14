@@ -10,7 +10,7 @@
         "default": "textures/entity/stuffed_bear"
       },
       "geometry": {
-        "default": "geometry.stuffed_bear"
+        "default": "geometry.entity.stuffed_bear"
       },
       "render_controllers": ["controller.render.default"]
     }

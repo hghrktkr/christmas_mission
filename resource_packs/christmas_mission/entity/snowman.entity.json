@@ -10,7 +10,7 @@
         "default": "textures/entity/snowman"
       },
       "geometry": {
-        "default": "geometry.snowman"
+        "default": "geometry.entity.snowman"
       },
       "render_controllers": ["controller.render.default"]
     }

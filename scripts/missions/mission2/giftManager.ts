@@ -33,21 +33,18 @@ export class GiftManager {
     this.remove();
 
     const entity = dimension.spawnEntity(typeId, location);
+    this.currentGift = { entity, definition };
     // テクスチャの変更
     entity.setProperty("edu:gift_type", colorIndex);
     // 一括削除用タグ
     entity.addTag("mission2_gift");
-
-    this.currentGift = {
-      entity,
-      definition,
-    };
 
     return this.currentGift;
   }
 
   /** プレゼントの情報を消す */
   public remove(): void {
+    if (this.checkId !== undefined) this.stopCheck();
     if (this.currentGift === undefined) {
       return;
     }
@@ -56,7 +53,6 @@ export class GiftManager {
       this.currentGift.entity.remove();
     }
 
-    this.stopCheck();
     this.currentGift = undefined;
   }
 
@@ -67,7 +63,7 @@ export class GiftManager {
     });
 
     for (const gift of gifts) {
-      gift.remove();
+      if (gift.isValid) gift.remove();
     }
   }
 
@@ -77,7 +73,7 @@ export class GiftManager {
 
   /** 重力をONにするイベントを発火する */
   public enablePhysics(): void {
-    if (!this.currentGift) {
+    if (!this.currentGift?.entity.isValid) {
       systemMessage("[GiftManager setPhysics] プレゼントのデータがありません");
       return;
     }
@@ -117,13 +113,12 @@ export class GiftManager {
     }
 
     if (!this.currentGift.entity.isValid) {
+      this.stopCheck();
       this.currentGift = undefined;
       return;
     }
 
-    const belowBlock = this.currentGift.entity.getBlockStandingOn();
-
-    if (belowBlock) {
+    if (this.currentGift.entity.isOnGround) {
       this.remove();
     }
   }

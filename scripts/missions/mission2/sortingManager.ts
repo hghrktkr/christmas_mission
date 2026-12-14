@@ -34,14 +34,15 @@ export class SortingManager {
   /** スポーンしたプレゼントの情報をプロパティへ設定 */
   public setCurrentGiftData(gift: GiftDefinition): void {
     this.currentGiftData = gift;
-    // ボタンの受付開始
-    this.acceptingInput = true;
   }
 
   /** ボタン押下イベントの購読管理 */
   public startListening(player: Player, isTrue: boolean): void {
+    this.stopInput();
+    this.acceptingInput = true;
     // ボタン押下時に実行する処理
     const sorting = (ev: ButtonPushAfterEvent) => {
+      if (!player.isValid) return;
       const pushedLoc = ev.block.location;
 
       const destination = this.getDestination(pushedLoc);
@@ -129,7 +130,7 @@ export class SortingManager {
   }
 
   public reset(): void {
-    this.acceptingInput = false;
+    this.stopInput();
     this.correctCount = 0;
     this.incorrectCount = 0;
     this.currentGiftData = undefined;

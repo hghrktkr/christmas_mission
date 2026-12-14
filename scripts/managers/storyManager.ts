@@ -150,7 +150,7 @@ export class StoryManager {
     const clearData = progress.missions[mission];
     clearData[lv] = true;
 
-    // Lv1・Lv2の両方をクリアした場合のみストーリーを進める。Lv3は任意。
+    // Lv1クリアでストーリーを進める。Lv2・Lv3は任意。
     if (progress.state === active && isMissionCleared(clearData)) {
       progress.state = cleared;
     }

@@ -10,7 +10,7 @@
         "default": "textures/entity/christmas_tree_red"
       },
       "geometry": {
-        "default": "geometry.christmas_tree"
+        "default": "geometry.entity.christmas_tree"
       },
       "render_controllers": ["controller.render.default"]
     }

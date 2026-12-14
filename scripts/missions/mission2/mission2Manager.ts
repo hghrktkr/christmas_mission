@@ -15,10 +15,14 @@ export class Mission2Manager {
 
   private currentRule?: GiftCondition;
   private readonly lv: GameLevel;
+  private failure?: Error;
   private startTime = 0;
   private isRunning: boolean = false;
 
-  constructor(lv: GameLevel) {
+  constructor(
+    lv: GameLevel,
+    private readonly onClear?: () => void
+  ) {
     this.sortingManager = new SortingManager();
     this.giftManager = new GiftManager();
     this.craneManager = new CraneManager();
@@ -26,16 +30,34 @@ export class Mission2Manager {
 
     this.sortingManager.setOnSortingDecided((player, destination, gift, isCorrect) => {
       this.onSortingDecided(player, destination, gift, isCorrect).catch((error) => {
-        systemMessage(`[Mission2Manager] エラーが発生しました: ${error}`);
+        if (this.isRunning) this.failure = new Error(String(error));
       });
     });
   }
 
   public async runGame(player: Player): Promise<void> {
+    try {
+      await this.play(player);
+    } finally {
+      this.isRunning = false;
+      this.sortingManager.stopInput();
+      setActionBar(player, "");
+      try {
+        this.giftManager.remove();
+      } finally {
+        this.craneManager.reset();
+        if (player.isValid) player.stopMusic();
+      }
+    }
+  }
+
+  private async play(player: Player): Promise<void> {
+    this.failure = undefined;
     this.initialize(player);
     this.currentRule = this.selectRandomRule();
 
     await this.ruleExplanation(player);
+    if (!player.isValid) return;
 
     broadcastTitle(
       "§6ゲームスタート！！",
@@ -48,11 +70,14 @@ export class Mission2Manager {
 
     player.playMusic("edu.mission2_bgm", { loop: true });
     await system.waitTicks(40);
+    if (!player.isValid) return;
 
     // 初回分
     this.set(player);
 
     while (this.isRunning) {
+      if (this.failure) throw this.failure;
+      if (!player.isValid) return;
       const elapsed = this.getElapsedTime();
 
       if (elapsed >= Mission2Config.timeLimitSeconds) {
@@ -80,8 +105,10 @@ export class Mission2Manager {
     this.craneManager.remove();
 
     const result = this.sortingManager.getScore();
+    if (result.score >= Mission2Config.result[this.lv].targetScore) this.onClear?.();
 
     await system.waitTicks(60);
+    if (!player.isValid) return;
 
     // 結果表示
     await this.playResultEffect(player, result);
@@ -102,6 +129,7 @@ export class Mission2Manager {
     }
 
     await system.waitTicks(60);
+    if (!player.isValid) return;
     await this.showResult(player, result);
   }
 
@@ -150,6 +178,7 @@ export class Mission2Manager {
     broadcastChat("================================");
 
     await system.waitTicks(40);
+    if (!player.isValid) return;
     setActionBar(player, `${description}のプレゼントを○のふくろへ`);
   }
 
@@ -198,7 +227,7 @@ export class Mission2Manager {
 
   /** クレーン、プレゼントのスポーン */
   private set(player: Player): void {
-    if (!this.isRunning) return;
+    if (!this.isRunning || !player.isValid) return;
 
     this.craneManager.spawn();
 
@@ -246,24 +275,19 @@ export class Mission2Manager {
 
     const giftData = this.giftManager.getCurrentGift();
 
-    if (giftData === undefined) {
-      systemMessage("[Mission2Manager onSortingDecided] giftDataが見つかりません");
-      return;
-    }
-
-    if (!giftData.entity.isValid) {
-      systemMessage("[Mission2Manager onSortingDecided] プレゼントのエンティティが無効です");
-      return;
-    }
+    if (!giftData?.entity.isValid) throw new Error("Missing sorting gift");
 
     // クレーンとプレゼントを移動させる
     await this.craneManager.transportGift(giftData.entity, destination);
+    if (!this.isRunning || !player.isValid) return;
+    if (!giftData.entity.isValid) throw new Error("Gift disappeared during transport");
     // 重力ON
     this.giftManager.enablePhysics();
     this.giftManager.startCheck();
 
     await system.waitTicks(10);
 
+    if (!this.isRunning || !player.isValid) return;
     // 元の位置に戻す
     await this.craneManager.resetCranePos();
 
