@@ -37,10 +37,10 @@ dialog.santa.opening.text=おお、よく きてくれたね！ わしは サン
 dialog.santa.opening.button=もちろん！
 
 ## mission1_intro
-dialog.santa.mission1_intro.text=ありがとう！ まずは、プレゼントこうじょうへ いきたいのじゃが、こまったことが あってな。この いえの まほうの だんろは、クリスマスツリーの ちからで うごくのじゃ。ところが、ツリーを つくる きかいが こわれてしまったんじゃ。おくの へやにある きかいを なおしてくれんか？
+dialog.santa.mission1_intro.text=ありがとう！ まずは、プレゼントこうじょうへ いきたいのじゃが、こまったことが あってな。この いえの まほうの だんろは、クリスマスツリーの ちからで うごくのじゃ。ところが、ツリーを つくる きかいが こわれてしまったんじゃ。この へやの きかいを なおしてくれんか？
 
 ## mission1
-dialog.santa.mission1.text=クリスマスツリーを つくる きかいは、おくの へやに あるぞ。きかいの しじを よく みるのじゃ。きみなら きっと なおせるはずじゃ！
+dialog.santa.mission1.text=クリスマスツリーを つくる きかいは、すぐ そばに あるぞ。きかいの しじを よく みるのじゃ。きみなら きっと なおせるはずじゃ！
 
 ## mission1_cleared
 dialog.santa.mission1_cleared.text=おお！ みごとじゃ！ きかいが なおったようじゃな。いえの そとを みてごらん。きみが つくってくれた クリスマスツリーが あるはずじゃ！
@@ -59,7 +59,7 @@ dialog.santa.mission2.text=プレゼントの つつみがみや リボンの �
 dialog.santa.mission2_cleared.text=いやあ、たすかったぞ！ これで プレゼントの じゅんびが ずいぶん すすんだわい。じゃが、あと ひとつだけ おねがいが あるんじゃ。つぎは わしの いえの 2かいへ むかっておくれ。さいごの おしごとを おねがいするぞ！
 
 ## mission3_intro
-dialog.santa.mission3_intro.text=2かいの へやに、たくさんの プレゼントが しまってあるぞ。ところが、いま ひつような プレゼントが どこにあるのか わからなくなってしまってな。のこっているのは、いくつかの てがかりだけじゃ。てがかりを よく かんがえて、ひつような プレゼントを ぜんぶ みつけてくれんか？
+dialog.santa.mission3_intro.text=この へやに、たくさんの プレゼントが しまってあるぞ。ところが、いま ひつような プレゼントが どこにあるのか わからなくなってしまってな。のこっているのは、いくつかの てがかりだけじゃ。てがかりを よく かんがえて、ひつような プレゼントを ぜんぶ みつけてくれんか？
 
 ## mission3
 dialog.santa.mission3.text=てがかりは、ひとつひとつ よく たしかめるんじゃぞ。プレゼントの いろや おいてある ばしょに ちゅうもくじゃ。よく かんがえれば、きっと みつかるはずじゃ！
@@ -113,3 +113,10 @@ subtitle.story.ending=クリアおめでとう！
 
 
 dialog.santa.ready=わかった！
+
+dialog.santa.moving.text=ほっほっほ！ いま あんないして おるぞ。ついたら また はなしかけておくれ！
+message.story.follow=§eサンタクロースに ついていこう！
+message.story.factory_wait=§eこうじょうで サンタクロースに はなしかけよう！
+message.story.find_upstairs=§e2かいで サンタクロースに はなしかけよう！
+title.story.return=§6サンタクロースの いえ
+subtitle.story.return=§f2かいで サンタクロースが まっているよ！

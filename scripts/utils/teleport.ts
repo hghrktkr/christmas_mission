@@ -1,7 +1,6 @@
 // テレポート関係
 
-import { Dimension, Entity, InputPermissionCategory, Player, system, Vector3 } from "@minecraft/server";
-import { Vector3Utils } from "@minecraft/math";
+import { Entity, InputPermissionCategory, Player, system, Vector3 } from "@minecraft/server";
 
 let isTeleporting = new Set<string>();
 
@@ -41,35 +40,24 @@ export async function fadeTp(
   }
 }
 
-/** エンティティを歩かせる（テレポート使用） */
+/** 同じ個体を毎tick補間し、最後は指定座標に正確に合わせる。 */
 export async function entityWalk(
-  dim: Dimension,
-  typeId: string,
+  entity: Entity,
   from: Vector3,
   to: Vector3,
-  name?: string,
-  totalSecond: number = 5
-): Promise<void> {
-  const entity: Entity | undefined = dim.getEntities({
-    type: typeId,
-    name: name,
-  })[0];
-
-  if (!entity || !entity.isValid) return;
-
-  const totalSteps: number = totalSecond / 0.5; // 何回teleportするか
-  const step: Vector3 = {
-    x: (to.x - from.x) / totalSteps,
-    y: (to.y - from.y) / totalSteps,
-    z: (to.z - from.z) / totalSteps,
-  }; // 0.5秒あたりの移動成分
-
-  let tpLoc: Vector3 = { ...from };
-
-  for (let i = 0; i < totalSteps; i++) {
-    tpLoc = Vector3Utils.add(tpLoc, step);
-    if (!entity.isValid) return;
-    entity.teleport(tpLoc, { keepVelocity: true });
-    await system.waitTicks(10);
+  canContinue: () => boolean,
+  speed = 3.5
+): Promise<boolean> {
+  const dx = to.x - from.x,
+    dy = to.y - from.y,
+    dz = to.z - from.z;
+  const ticks = Math.max(1, Math.ceil((Math.hypot(dx, dy, dz) * 20) / speed));
+  const rotation = { x: 0, y: (Math.atan2(-dx, dz) * 180) / Math.PI };
+  for (let step = 1; step <= ticks; step++) {
+    await system.waitTicks(1);
+    if (!entity.isValid || !canContinue()) return false;
+    const t = step / ticks;
+    entity.teleport(step === ticks ? to : { x: from.x + dx * t, y: from.y + dy * t, z: from.z + dz * t }, { rotation });
   }
+  return true;
 }

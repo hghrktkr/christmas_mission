@@ -1,3 +1,4 @@
+import { isPresenting } from "./managers/storyEffectManager";
 import { startStory, isRecovering } from "./managers/storyManager";
 import { Player, system, world } from "@minecraft/server";
 import { buttonMission, chooseMission, watchFireplaces, isMoving, resetRoutes } from "./managers/missionAccessManager";
@@ -29,10 +30,11 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 // 1ワールドで共有するステージは、リザルトを閉じるまで占有する。
 let active = false;
 startStory(() => active || isMoving(), resetRoutes);
-watchFireplaces(() => active || isRecovering());
+watchFireplaces(() => active || isRecovering() || isPresenting());
 world.afterEvents.buttonPush.subscribe(async ({ source, block }) => {
   if (
     active ||
+    isPresenting() ||
     isRecovering() ||
     isMoving() ||
     !(source instanceof Player) ||
@@ -54,7 +56,7 @@ world.afterEvents.buttonPush.subscribe(async ({ source, block }) => {
 });
 
 world.afterEvents.itemUse.subscribe(async ({ source, itemStack }) => {
-  if (!isTestMode || active || !source.isValid) return;
+  if (!isTestMode || active || isPresenting() || !source.isValid) return;
   const type = itemStack.typeId;
   if (type !== MinecraftItemTypes.Stick && type !== MinecraftItemTypes.EndRod && type !== MinecraftItemTypes.BreezeRod)
     return;

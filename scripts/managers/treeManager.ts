@@ -6,13 +6,13 @@ const size = { x: 24, y: 36, z: 25 };
 let applied: string | undefined;
 
 // INTROや再挑戦中でも、達成済みのLv1から外観を復元する。
-export function syncTree({ missions }: StoryProgress, force = false): void {
+export function syncTree({ missions }: StoryProgress, force = false): boolean {
   const name = isMissionCleared(missions.mission2)
     ? "edu:decorated_tree"
     : isMissionCleared(missions.mission1)
       ? "edu:tree"
       : "edu:none";
-  if (!force && name === applied) return;
+  if (!force && name === applied) return true;
   applied = undefined;
   try {
     const structure = world.structureManager.get(name);
@@ -26,8 +26,10 @@ export function syncTree({ missions }: StoryProgress, force = false): void {
       includeEntities: false,
     });
     applied = name;
+    return true;
   } catch (error) {
     // 装飾の不備でクリア・暖炉の開放を止めない。recover または再入場時に再試行。
     console.warn("[Tree] " + name + " " + String(error));
+    return false;
   }
 }

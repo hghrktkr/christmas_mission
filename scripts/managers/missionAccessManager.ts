@@ -1,3 +1,4 @@
+import { playRoute } from "./storyEffectManager";
 import { syncTree } from "./treeManager";
 import { ACTIVITY, setCheckpoint, restoreStage, isStopping } from "./recovery";
 import { BlockVolume, LocationInUnloadedChunkError, Player, Vector3, world, system } from "@minecraft/server";
@@ -23,13 +24,6 @@ function recordClear(player: Player, id: MissionId, lv: GameLevel): void {
   const states = Object.values(StoryState);
   if (isMissionCleared(data.missions[id]) && states.indexOf(data.state) < states.indexOf(cleared)) data.state = cleared;
   player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
-  if (lv === "lv1" && id !== "mission3") {
-    syncTree(data);
-    openNearby(player, data);
-    player.sendMessage(
-      id === "mission1" ? "だんろに はいって こうじょうへ いこう！" : "だんろに はいって やかたに もどろう！"
-    );
-  }
 }
 
 export async function chooseMission(player: Player, id: MissionId): Promise<void> {
@@ -47,8 +41,11 @@ export async function chooseMission(player: Player, id: MissionId): Promise<void
   if (isStopping() || result.canceled || result.selection === undefined || !player.isValid) return;
   const lv = available[result.selection];
   if (!lv) return;
+  let firstClear = false;
   const onClear = () => {
-    if (!isStopping()) recordClear(player, id, lv);
+    if (isStopping() || firstClear) return;
+    recordClear(player, id, lv);
+    firstClear = lv === "lv1" && !flags.lv1;
   };
   const Manager = { mission1: Mission1StageManager, mission2: Mission2Manager, mission3: Mission3Manager }[id];
   restoreStage();
@@ -57,6 +54,20 @@ export async function chooseMission(player: Player, id: MissionId): Promise<void
     setCheckpoint(player, [StoryState.MISSION_1, StoryState.MISSION_2, StoryState.MISSION_3][ids.indexOf(id)]);
     setActionBar(player, "");
     await new Manager(lv, onClear).runGame(player);
+    if (firstClear && player.isValid && !isStopping()) {
+      if (id === "mission3") {
+        player.sendMessage({ translate: "message.story.mission3_cleared" });
+      } else {
+        const current = load(player);
+        const ready = syncTree(current);
+        openNearby(player, current);
+        await playRoute(player, id, ready);
+        if (player.isValid && !isStopping())
+          player.sendMessage({
+            translate: id === "mission1" ? "message.story.factory_wait" : "message.story.mission2_return",
+          });
+      }
+    }
   } finally {
     if (player.isValid && !isStopping()) {
       player.setDynamicProperty(ACTIVITY, undefined);
@@ -118,9 +129,13 @@ export function watchFireplaces(isBusy: () => boolean): void {
       return;
     }
     const id = routes.find((key) => contains(fireplaces[key].bars, player.location));
+    if (isBusy()) {
+      insideLastTick = false;
+      return;
+    }
     const entered = !!id && !insideLastTick;
     insideLastTick = !!id;
-    if (isBusy() || (!entered && (opened.size === routes.length || system.currentTick % 20 !== 0))) return;
+    if (!entered && (opened.size === routes.length || system.currentTick % 20 !== 0)) return;
     try {
       if (player.getDynamicProperty(STORY_PROGRESS_PROPERTY) === undefined) return;
       const data = load(player);
@@ -129,6 +144,7 @@ export function watchFireplaces(isBusy: () => boolean): void {
       const { destination, arrivalYaw } = fireplaces[id];
       moving = true;
       player.setDynamicProperty(ACTIVITY, "fireplace");
+      player.sendMessage({ translate: "message.story.fireplace" });
       await fadeTp(player, destination);
       if (arrivalYaw !== undefined && player.isValid) player.setRotation({ x: 0, y: arrivalYaw });
       if (player.isValid && !isStopping()) arrived(player, load(player), id);

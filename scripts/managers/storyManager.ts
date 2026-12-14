@@ -1,3 +1,4 @@
+import { isPresenting, playRoute, storyTitle } from "./storyEffectManager";
 import { syncTree } from "./treeManager";
 import { applySettings, watchSettings } from "./worldSettings";
 import { PlayerPermissionLevel, Player, system, world } from "@minecraft/server";
@@ -65,6 +66,9 @@ function showGuide(player: Player, data: StoryProgress) {
   }
   if (data.state === S.MISSION1_CLEARED) hint = "だんろに はいって こうじょうへ いこう！";
   if (data.state === S.MISSION2_CLEARED) hint = "だんろから いえに もどろう！";
+  if (data.state === S.MISSION2_INTRO) hint = "こうじょうで サンタクロースに はなしかけよう！";
+  if (data.state === S.MISSION3_INTRO || data.state === S.MISSION3_CLEARED)
+    hint = "2かいの サンタクロースに はなしかけよう！";
   if (data.state === S.ENDING) hint = "";
   setActionBar(player, hint);
   setCheckpoint(player, data.state);
@@ -93,9 +97,21 @@ function advance(player: Player, data: StoryProgress, state: S) {
   data.state = state;
   player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
   applySettings(player, state);
+  if (state === S.MISSION1_INTRO) {
+    ++generation;
+    void playRoute(player, "opening").finally(() => {
+      if (player.isValid && !isStopping()) guide(player, load(player));
+    });
+    return;
+  }
   guide(player, data);
-  if (state === S.MISSION_3) player.sendMessage({ translate: "message.story.upstairs" });
-  if (state === S.ENDING) title(state);
+  if (state === S.MISSION2_INTRO) storyTitle(player, "mission2_arrival");
+  if (state === S.MISSION3_INTRO) storyTitle(player, "return");
+  if (state === S.MISSION_3) player.sendMessage({ translate: "message.story.mission3_arrival" });
+  if (state === S.ENDING) {
+    player.sendMessage({ translate: "message.story.all_cleared" });
+    title(state);
+  }
 }
 
 export function arrived(player: Player, data: StoryProgress, id: MissionId) {
@@ -104,6 +120,7 @@ export function arrived(player: Player, data: StoryProgress, id: MissionId) {
 }
 
 export function canStart(player: Player, data: StoryProgress, id: MissionId) {
+  if (isPresenting()) return false;
   const i = ids.indexOf(id);
   if (isMissionCleared(data.missions[id])) return true;
   if (!ids.slice(0, i).every((key) => isMissionCleared(data.missions[key]))) {
@@ -232,7 +249,7 @@ function admin(player: Player, message: string, resetRoutes: () => void) {
 }
 
 export function startStory(isBusy: () => boolean, resetRoutes: () => void) {
-  busy = isBusy;
+  busy = () => isBusy() || isPresenting();
   watchSettings();
   world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (!isStopping()) resumeWhenIdle(player, false, initialSpawn);

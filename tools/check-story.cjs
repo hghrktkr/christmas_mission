@@ -35,9 +35,13 @@ let spawn,
   loc,
   checkpoint,
   resetCount = 0;
+const walked = [],
+  shots = [],
+  titles = [];
 const inventory = [{ typeId: "edu:hint" }, { typeId: "minecraft:stick" }];
 const dim = {
   getBlock: () => true,
+  fillBlocks() {},
   getEntities: (q) =>
     q.tags ? (tags.has(q.tags[0]) ? [{ isValid: true, remove: () => tags.delete(q.tags[0]) }] : []) : npc ? [npc] : [],
   spawnEntity(typeId) {
@@ -47,6 +51,7 @@ const dim = {
       isValid: true,
       teleport(p) {
         this.pos = p;
+        walked.push([p.x, p.y, p.z]);
       },
       runCommand(cmd) {
         if (fail) return { successCount: 0 };
@@ -66,11 +71,14 @@ const p = Object.assign(new Player(), {
   getComponent: () => ({
     container: { size: 2, getItem: (i) => inventory[i], setItem: (i) => (inventory[i] = undefined) },
   }),
-  inputPermissions: { setPermissionCategory: (k, v) => controls.set(k, v) },
-  camera: { clear() {} },
+  inputPermissions: {
+    isPermissionCategoryEnabled: (k) => controls.get(k),
+    setPermissionCategory: (k, v) => controls.set(k, v),
+  },
+  camera: { clear() {}, setCamera: (name, options) => shots.push(options) },
   stopMusic() {},
   sendMessage() {},
-  onScreenDisplay: { setActionBar() {} },
+  onScreenDisplay: { setActionBar() {}, setTitle: (t) => titles.push(t.translate) },
   teleport(pos) {
     loc = pos;
   },
@@ -82,6 +90,8 @@ const trees = [];
 const treeSize = { x: 24, y: 36, z: 25 };
 const api = {
   Player,
+  BlockVolume: class {},
+  EasingType: { InOutSine: "InOutSine" },
   GameMode: { Adventure: "Adventure" },
   GameRule: gameRules,
   PlayerPermissionLevel: { Operator: 2 },
@@ -89,6 +99,8 @@ const api = {
   InputPermissionCategory: { Camera: 1, Movement: 2 },
   world: {
     getDimension: () => dim,
+    setDynamicProperty() {},
+    getDynamicProperty: () => undefined,
     gameRules: { showCoordinates: true, keepInventory: true, randomTickSpeed: 3 },
     beforeEvents: { playerGameModeChange: { subscribe: (f) => (beforeMode = f) } },
     getAllPlayers: () => [p],
@@ -119,6 +131,8 @@ const api = {
   },
   system: {
     afterEvents: { scriptEventReceive: { subscribe: (f) => (event = f) } },
+    waitTicks: async () => {},
+    clearRun: () => {},
     runTimeout: (f) => timeouts.push(f),
     runInterval: (f, ticks) => (ticks === 20 ? (settingsTick = f) : (monitor = f)),
   },
@@ -133,6 +147,34 @@ function compile(file) {
   }).outputText;
   new Function("exports", "require", src)(out, (key) => {
     if (key === "@minecraft/server") return api;
+    if (key === "@minecraft/server-ui")
+      return {
+        ActionFormData: class {
+          title() {
+            return this;
+          }
+          body() {
+            return this;
+          }
+          button() {}
+          show() {
+            return { selection: 0 };
+          }
+        },
+      };
+    if (key.endsWith("Manager") && key.startsWith("../missions/")) {
+      const name = key.split("/").pop();
+      return {
+        [name[0].toUpperCase() + name.slice(1)]: class {
+          constructor(lv, onClear) {
+            this.onClear = onClear;
+          }
+          runGame() {
+            this.onClear();
+          }
+        },
+      };
+    }
     if (key.endsWith("/utils/message")) return { broadcastTitle() {}, setActionBar() {} };
     return compile(path.resolve(path.dirname(file), key));
   });
@@ -190,103 +232,168 @@ assert(!inventory[0]);
 assert(inventory[1]);
 assert.equal(Object.keys(locations).length, 11);
 assert(!story.canStart(p, story.load(p), "mission1"));
-send("accept_request", npc);
-assert.equal(scene, "mission1_intro");
-send("ready_1", npc);
-assert(story.canStart(p, story.load(p), "mission1"));
-assert.equal(checkpoint.x, -811);
-p.playerPermissionLevel = 1;
-send("mission2 confirm");
-assert.equal(state(), "MISSION_1");
-p.playerPermissionLevel = 2;
-send("mission2");
-assert.equal(state(), "MISSION_1");
-send("mission2 confirm");
-assert.equal(state(), "MISSION2_INTRO");
-assert.equal(trees.at(-1), "edu:tree");
-assert.equal(npc.pos.z, 756);
-assert.equal(loc.y, 33);
-assert(story.load(p).missions.mission1.lv1);
-assert(!story.load(p).missions.mission1.lv2);
-npc = undefined;
-monitor();
-assert(npc);
-assert.equal(scene, "mission2_intro");
-fail = true;
-story.guide(p, story.load(p));
-fail = false;
-send("ready_2", npc);
-timeouts.shift()();
-assert.equal(scene, "mission2");
-fail = true;
-story.guide(p, story.load(p));
-fail = false;
-scene = "";
-timeouts.shift()();
-assert.equal(scene, "mission2");
-for (const tag of ["mission2_crane", "mission2_gift", "mission3_gift", "mission3_landmark"]) tags.add(tag);
-for (const lava of [true, false]) recovery.backupStage("lv2", lava);
-properties.set(recovery.ACTIVITY, "mission2");
-spawn({ player: p, initialSpawn: true });
-assert.equal(restored, 2);
-assert(!snapshots.size);
-assert(!tags.size);
-assert.equal(loc.y, 33);
-const before = JSON.stringify(story.load(p));
-busy = true;
-send("recover");
-assert(recovery.isStopping());
-busy = false;
-timeouts.shift()();
-assert(!story.isRecovering());
-assert.equal(JSON.stringify(story.load(p)), before);
-send("mission3 confirm");
-assert.equal(trees.at(-1), "edu:decorated_tree");
-send("ready_3", npc);
-assert.equal(checkpoint.y, 80);
-spawn({ player: p, initialSpawn: false });
-assert.equal(scene, "mission3");
-send("ending confirm");
-assert.equal(state(), "ENDING");
-assert.equal(trees.at(-1), "edu:decorated_tree");
-change.cancel = false;
-beforeMode(change);
-assert(!change.cancel);
-mode = "Creative";
-rules.keepInventory = false;
-rules.showCoordinates = true;
-afterRule({ rule: "keepInventory" });
-settingsTick();
-spawn({ player: p, initialSpawn: true });
-assert.equal(mode, "Creative");
-assert(!rules.keepInventory);
-assert(rules.showCoordinates);
-assert(story.ids.every((k) => story.load(p).missions[k].lv1));
-send("reset confirm");
-assert.equal(state(), "OPENING");
-assert.equal(resetCount, 4);
-assert.equal(trees.at(-1), "edu:none");
-const { syncTree } = moduleAt("managers/treeManager");
-const progress = story.load(p);
-progress.missions.mission1.lv1 = true;
-syncTree(progress);
-assert.equal(trees.at(-1), "edu:tree");
-const count = trees.length;
-progress.missions.mission1.lv2 = true;
-syncTree(progress);
-assert.equal(trees.length, count);
-progress.missions.mission2.lv1 = true;
-treeSize.x = 25;
-syncTree(progress);
-assert.equal(trees.length, count);
-treeSize.x = 24;
-syncTree(progress);
-assert.equal(trees.at(-1), "edu:decorated_tree");
-progress.missions.mission3.lv1 = true;
-syncTree(progress);
-assert.equal(trees.length, count + 1);
-assert.equal(mode, "Adventure");
-assert(rules.keepInventory);
-assert(!rules.showCoordinates);
-assert(story.ids.every((k) => !story.load(p).missions[k].lv1));
-console.log("Story recovery checks passed");
+async function checkRoutes() {
+  send("accept_request", npc);
+  assert.equal(scene, "santa_moving");
+  send("ready_1", npc);
+  assert.equal(state(), "MISSION1_INTRO");
+  assert(!story.canStart(p, story.load(p), "mission1"));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([npc.pos.x, npc.pos.y, npc.pos.z], [-816, 71, 748]);
+  assert.equal(scene, "mission1_intro");
+  send("ready_1", npc);
+  assert(story.canStart(p, story.load(p), "mission1"));
+  assert.equal(checkpoint.x, -811);
+  p.playerPermissionLevel = 1;
+  send("mission2 confirm");
+  assert.equal(state(), "MISSION_1");
+  p.playerPermissionLevel = 2;
+  send("mission2");
+  assert.equal(state(), "MISSION_1");
+  send("mission2 confirm");
+  assert.equal(state(), "MISSION2_INTRO");
+  assert.equal(trees.at(-1), "edu:tree");
+  assert.deepEqual(npc.pos, { x: -791, y: 31, z: 754 });
+  assert.equal(loc.y, 33);
+  assert(story.load(p).missions.mission1.lv1);
+  assert(!story.load(p).missions.mission1.lv2);
+  npc = undefined;
+  monitor();
+  assert(npc);
+  assert.equal(scene, "mission2_intro");
+  fail = true;
+  story.guide(p, story.load(p));
+  fail = false;
+  send("ready_2", npc);
+  timeouts.shift()();
+  assert.equal(scene, "mission2");
+  fail = true;
+  story.guide(p, story.load(p));
+  fail = false;
+  scene = "";
+  timeouts.shift()();
+  assert.equal(scene, "mission2");
+  for (const tag of ["mission2_crane", "mission2_gift", "mission3_gift", "mission3_landmark"]) tags.add(tag);
+  for (const lava of [true, false]) recovery.backupStage("lv2", lava);
+  properties.set(recovery.ACTIVITY, "mission2");
+  spawn({ player: p, initialSpawn: true });
+  assert.equal(restored, 2);
+  assert(!snapshots.size);
+  assert(!tags.size);
+  assert.equal(loc.y, 33);
+  const before = JSON.stringify(story.load(p));
+  busy = true;
+  send("recover");
+  assert(recovery.isStopping());
+  busy = false;
+  timeouts.shift()();
+  assert(!story.isRecovering());
+  assert.equal(JSON.stringify(story.load(p)), before);
+  send("mission3 confirm");
+  assert.equal(trees.at(-1), "edu:decorated_tree");
+  send("ready_3", npc);
+  assert.equal(checkpoint.y, 80);
+  spawn({ player: p, initialSpawn: false });
+  assert.equal(scene, "mission3");
+  send("ending confirm");
+  assert.equal(state(), "ENDING");
+  assert.equal(trees.at(-1), "edu:decorated_tree");
+  change.cancel = false;
+  beforeMode(change);
+  assert(!change.cancel);
+  mode = "Creative";
+  rules.keepInventory = false;
+  rules.showCoordinates = true;
+  afterRule({ rule: "keepInventory" });
+  settingsTick();
+  spawn({ player: p, initialSpawn: true });
+  assert.equal(mode, "Creative");
+  assert(!rules.keepInventory);
+  assert(rules.showCoordinates);
+  assert(story.ids.every((k) => story.load(p).missions[k].lv1));
+  send("reset confirm");
+  assert.equal(state(), "OPENING");
+  assert.equal(resetCount, 4);
+  assert.equal(trees.at(-1), "edu:none");
+  const { syncTree } = moduleAt("managers/treeManager");
+  const progress = story.load(p);
+  progress.missions.mission1.lv1 = true;
+  syncTree(progress);
+  assert.equal(trees.at(-1), "edu:tree");
+  const count = trees.length;
+  progress.missions.mission1.lv2 = true;
+  syncTree(progress);
+  assert.equal(trees.length, count);
+  progress.missions.mission2.lv1 = true;
+  treeSize.x = 25;
+  syncTree(progress);
+  assert.equal(trees.length, count);
+  treeSize.x = 24;
+  syncTree(progress);
+  assert.equal(trees.at(-1), "edu:decorated_tree");
+  progress.missions.mission3.lv1 = true;
+  syncTree(progress);
+  assert.equal(trees.length, count + 1);
+  assert.equal(mode, "Adventure");
+  assert(rules.keepInventory);
+  assert(!rules.showCoordinates);
+  assert(story.ids.every((k) => !story.load(p).missions[k].lv1));
+  const effects = moduleAt("managers/storyEffectManager");
+  const paths = moduleAt("config/phaseLocations").santaRoutes;
+  const previousTimeout = api.system.runTimeout;
+  api.system.runTimeout = (f) => queueMicrotask(f);
+  for (const route of ["mission1", "mission2"]) {
+    const run = effects.playRoute(p, route, true);
+    assert(effects.isPresenting());
+    send("accept_request", npc);
+    assert.equal(state(), "OPENING");
+    await run;
+    assert(!effects.isPresenting());
+    story.guide(p, { ...progress, state: route === "mission1" ? "MISSION1_CLEARED" : "MISSION2_CLEARED" });
+    assert.deepEqual(npc.pos, route === "mission1" ? { x: -791, y: 31, z: 754 } : { x: -815, y: 80, z: 762 });
+  }
+  const { chooseMission } = moduleAt("managers/missionAccessManager");
+  p.dimension = dim;
+  send("mission1 confirm");
+  send("ready_1", npc);
+  await chooseMission(p, "mission1");
+  assert.equal(scene, "mission1_cleared");
+  assert.deepEqual(npc.pos, { x: -791, y: 31, z: 754 });
+  const afterClear = shots.length;
+  await chooseMission(p, "mission1");
+  assert.equal(shots.length, afterClear);
+  story.arrived(p, story.load(p), "mission1");
+  assert.equal(scene, "mission2_intro");
+  send("ready_2", npc);
+  assert.deepEqual(npc.pos, { x: -791, y: 34, z: 754 });
+  await chooseMission(p, "mission2");
+  assert.equal(scene, "mission2_cleared");
+  assert.deepEqual(npc.pos, { x: -815, y: 80, z: 762 });
+  story.arrived(p, story.load(p), "mission2");
+  assert.equal(scene, "mission3_intro");
+  assert(titles.includes("title.story.mission2_arrival") && titles.includes("title.story.return"));
+  let index = 0;
+  for (const route of Object.values(paths))
+    for (const { x, y, z } of route) {
+      const next = walked.findIndex((pos, i) => i >= index && pos.join() === [x, y, z].join());
+      assert(next >= 0, "missing " + [x, y, z]);
+      index = next + 1;
+    }
+  assert.equal(shots.length, 4);
+  assert.deepEqual(shots[0].location, { x: -869, y: 90, z: 735 });
+  assert.equal(shots[1].easeOptions.easeTime, 6);
+  assert(titles.includes("title.story.mission1_cleared"));
+  assert(controls.get(1) && controls.get(2));
+  api.system.runTimeout = previousTimeout;
+  const interrupted = effects.playRoute(p, "mission1", true);
+  recovery.requestStop();
+  await interrupted;
+  recovery.clearStop();
+  assert(!effects.isPresenting());
+  assert(controls.get(1) && controls.get(2));
+  console.log("Story recovery and route checks passed");
+}
+checkRoutes().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
