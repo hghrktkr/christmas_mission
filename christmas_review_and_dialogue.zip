@@ -1,0 +1,211 @@
+# Minecraftクリスマスワールド — Codex引き継ぎ資料
+
+更新日: 2026-12-14（日本時間）  
+対象: `hghrktkr/christmas_mission` / `main`  
+リポジトリ: https://github.com/hghrktkr/christmas_mission
+
+## 0. この資料の使い方
+
+この資料はChatGPTプロジェクト「Minecraftクリスマスワールド」で行った仕様検討・レビュー・直近の実装依頼をCodexに引き継ぐためのもの。チャット履歴の逐語録ではなく、実装に必要な決定事項と未決事項の整理である。既存の `AGENTS.md`、現在のローカル差分、実際のソースを先に読み、古い提案を現行実装に無断で上書きしないこと。最新のユーザー明示指示を優先すること。
+
+**直近のユーザー指示:** 既存コード・BP・RPの不具合を修正する。`@minecraft/server` は **2.2.0**、`@minecraft/server-ui` は **2.1.0** で完全固定する。AGENTS.md・表示名・ダイアログも整備する。既存ゲームの仕様や本番座標を無断変更しない。次の実装工程はストーリー統合だが、不具合修正とは分ける。
+
+## 1. プロジェクトの目的・制約（合意済み）
+
+- Minecraft Education向け冬季イベントの教育用ワールド。主な対象は小5〜小6、低学年にも読める案内文。想定プレイ時間は全体120〜180分。30名前後の参加者が各自1人1ワールドで遊ぶ想定。実施期間の当初案は12/20〜1/10。
+- 学習内容: 座標・相対座標と絶対座標・空間把握・条件分岐・AND/OR・複数条件の論理的推理。2進数は採用しなかった。生成AI学習は別のワールドで扱う。
+- ミッションは1〜3の三つ。各Lv1〜Lv3。Lv1とLv2をクリアすれば次に進める。Lv3は任意の追加挑戦。ゲームそのものの合格判定とストーリー進行を分離する。
+- NPCはサンタクロース一人。詳しいルールは紙のプリントで説明するため、NPCには世界観・目的・次に向かう場所を伝える簡潔な会話を置く。ひらがな・カタカナ主体、文節区切りのスペース。
+- TypeScript＋Behavior Pack (BP)＋Resource Pack (RP)。ScriptAPIは上記2.2.0/2.1.0。既存クラス・型・ID・命名規則を維持。座標・ルール定数はconfigに集約。
+- 建築とMinecraft Education実機確認は開発者が担当。Codexはソース・アセット定義・ビルド・静的検証を担当。ChatGPTプロジェクトで仕様相談を継続し、変更はGitHubで共有する。
+
+## 2. ワールド・ストーリーの設計
+
+冬の村のサンタの家が中心。**当初の煙突3本案は廃止し、煙突・暖炉は1つに変更済み。** 家には玄関ロビー・吹き抜け・2階を設ける方針。玄関は西側。建築作業は進行中なので下記は設計であり、ワールド座標の確定情報ではない。
+
+| 段階 | 場所・出来事 |
+|---|---|
+| オープニング | サンタの家。クリスマス準備の手伝いを依頼される。 |
+| Mission1 | 家の吹き抜け奥のツリー製造機を直す。 |
+| Mission1クリア | 家の外にクリスマスツリーが完成。ツリーの魔法で暖炉を起動する。外のツリーを見に行く会話を挟む。 |
+| Mission2 | 暖炉に入ると魔法でプレゼント工場へ移動し、プレゼント仕分けを行う。 |
+| Mission2クリア | 家に戻り、2階へ向かうよう案内される。 |
+| Mission3 | サンタ工房のプレゼント保管場所で、手がかりに合う箱を探す。 |
+| エンディング | クリスマス準備が完了。サンタから感謝される。 |
+
+ミッションクリアに応じてサンタの家の内外が豪華になる演出を想定。ステージのゲームルール自体は変更しない。暖炉の上方向加速・テレポート、ツリーの生成、通路の解放、サンタの移動等の具体的な座標・トリガー・構造物IDは本番建築に合わせて設定する。過去の3暖炉案やテスト用座標を本番用として採用しない。
+
+## 3. ミッション仕様
+
+### Mission1 — クリスマスツリー製造機を直せ！
+
+学習目標: 座標理解。提示された座標へ時間内に移動し、制限時間終了時のブロック座標で判定する。開始位置へテレポート→一時移動停止→指示をタイトルとアクションバーに表示→スタートで移動解禁→残り秒数→判定。必要成功回数を達成するまで繰り返し、失敗上限でゲームオーバー。溶岩、金床、爆発によるゲーム内失敗演出。クリア演出も実装済み。
+
+- Lv1: 相対的な座標（テスト実装の表示式に従う）。Lv2: 絶対座標、開始向きランダム。Lv3: 立体座標を扱う構想。現在のLv3 configはYオフセット0なので、最終ステージに合わせるまで勝手に変更しない。
+- 主要クラス: `scripts/missions/mission1/mission1StageManager.ts`。`runGame`、`runRound`、`setStartPosition`、`chooseRandomLoc`、`makeCorrectPosText`、`check` 等。`mission1Manager.ts` は別途存在するため実装状況を確認する。
+- `scripts/config/mission1Config.ts`: `spawnPointRoom`、`spawnPointStage`、`stageOrigin`、`stageOffset`（終点=origin+offset、両端を含む）、`rule`（requiredSurvivals/maxDeaths/timeLimitSeconds/randomRotate）、任意structureId。
+- 12/14 main取得時のルール: Lv1 成功5回・失敗3回・7秒・向き固定、Lv2 7回・3回・5秒・ランダム、Lv3 9回・3回・10秒・ランダム。現行値を尊重する。Lv2/3のy=-65などテスト値は本番の地形・高さを確認してから調整。
+- 将来の連携では成功/失敗を明示的な戻り値や結果型で返し、演出・後処理完了後にStoryManagerへ通知する。これは実装提案であり既存APIではない。
+
+### Mission2 — プレゼント仕分けロボット
+
+学習目標: 単一条件からAND、ORへ。プレゼントを1個ずつ提示、ボタンで条件に合うかを選択。クレーンで対応する袋へ運ぶ。落下時のみ重力を有効にして消去。時間内の正誤を記録し結果フォームを表示する。
+
+- 現行コードは `true` / `false` の2仕分け先（○/×）。初期案の赤・青・黄3仕分け先は現行仕様ではない。初期案120秒に対し現行 `Mission2Config.timeLimitSeconds = 60`。変更はユーザー指示があるまで行わない。
+- Lv1単一条件、Lv2 AND、Lv3 AND/OR。`GiftCondition` は wrappingColor/ribbonColor または再帰的 operator/conditions。`GiftType` は4色から同色を除く12組のindexで、RPのテクスチャ配列順と対応する。
+- `Mission2Manager` が全体、`GiftManager` がスポーン・データ・色・条件評価・落下消去、`CraneManager` が搬送、`SortingManager` がボタン入力と正誤・スコア。`scripts/config/mission2Config.ts` に位置・ルール・目標点・ギフト定義。
+- スコアは `round(correct * accuracy)`、accuracyは0〜100のパーセント値。目標スコアは現行Lv1=800/Lv2=1000/Lv3=1200。勝手に変更しない。
+- 終了時はBGM・ボタン購読・interval・移動タスク・エンティティを整理し、結果フォーム終了まで待つ。ストーリー通知はその後。
+
+### Mission3 — サンタ工房の暗号
+
+学習目標: 座標・色・位置関係を組み合わせて推理する。ランダムに配置されたプレゼントの中から条件に合うものをすべて見つける。`edu:hint` を使用するとヒントフォームを再表示できる。箱をインタラクトすると開封演出・正誤表示・消去。アクションバーに発見数/正解数。タイムとミス、パーフェクトボーナスから得点。
+
+- `Mission3Manager` がゲーム、`GiftManager` が箱、`LandmarkManager` がランドマーク、`HintGenerator` が問題生成。設定は `scripts/config/mission3Config.ts`。
+- ランドマークは赤いツリー、雪だるま、くまのぬいぐるみ各1体、箱と重ならない位置に生成。現行Lv3のみ使用。位置ヒントはランドマークとのx/z比較。
+- ヒントは coordinate/wrapping/ribbon/position。NOTはLv2以降。ORはLv3でランダムな2ヒントのみ結合、残りはAND。表示文とevaluateは一致させる。正解数の制限に合う問題のみ採用。
+- 現行設定（12/14の静的確認）: Lv1 900秒/箱10/正解1〜3/座標2・包装1・リボン1/NOTなしORなし、Lv2 900秒/箱20/正解1〜3/同カテゴリ数/NOTありORなし、Lv3 1200秒/箱30/正解1〜5/包装1・リボン1・位置2/NOT・ORあり。旧案の正解最大3を全Lvに適用しない。
+- スコア: 時間経過に応じた基本点（残時間比、0下限）−ミス回数×減点＋ノーミス時ボーナス、最終0下限。現行 `scoreConfig` を尊重する。クリア判定時点で経過時間を確定することは修正候補。
+- ヒントアイテムの付与・ロック・回収・使用イベントはMission3内に閉じる。共通ItemManagerの新設は不要。
+
+## 4. ストーリー制御の仕様・実装方針
+
+`storyConfig.ts` の現行実装を基準にする。以前の会話の仮名 `MISSION1` や `edu:story_phase` ではなく、既存の `StoryState.MISSION_1` 等、`edu:story_progress` を優先。JSON文字列としてPlayer Dynamic Propertyに保存する方針。未保存・破損・旧形式への安全な対応、初期値のディープコピー、遷移の一貫性を検討。
+
+| StoryState（現行enum） | scene_tag | 遷移契機 |
+|---|---|---|
+| OPENING | opening | 初回開始 |
+| MISSION1_INTRO | mission1_intro | サンタの依頼を受諾 |
+| MISSION_1 | mission1 | Mission1の最初の挑戦開始 |
+| MISSION1_CLEARED | mission1_cleared | Mission1のLv1・Lv2クリア |
+| MISSION2_INTRO | mission2_intro | 暖炉経由で工場到着 |
+| MISSION_2 | mission2 | Mission2の最初の挑戦開始 |
+| MISSION2_CLEARED | mission2_cleared | Mission2のLv1・Lv2クリア |
+| MISSION3_INTRO | mission3_intro | Mission3の場所へ到着 |
+| MISSION_3 | mission3 | Mission3の最初の挑戦開始 |
+| MISSION3_CLEARED | mission3_cleared | Mission3のLv1・Lv2クリア |
+| ENDING | ending | サンタへの完了報告 |
+
+- `StoryProgress = {state: StoryState, missions: Record<MissionId, MissionClearData>}`、各 `MissionClearData` は lv1/lv2/lv3 のboolean。`isMissionCleared` は `lv1 && lv2`。過去に「Lv2クリアで次へ」と略したが現行判定を基準とする。
+- INTROは「まだ挑戦していない」と「挑戦開始後」を区別するため意図的に残す。`MISSION_1` 等はストーリー上の開始済み状態であり、実際にゲームが実行中かとは別。Lv3再挑戦でストーリーを巻き戻さない。
+- 再ログイン/スクリプトリロード: 保存された進行を復元し、必要なら中断ゲームをリセットし安全な場所へ戻す。タイマーや途中の問題の完全復元は未決（当面リセット案）。一度きりの演出と、何度適用してもよい解放状態を分離。切断直前のクリア処理・保存・後処理の順序をテストする。
+- StoryManagerは今後追加する。責務案: 進行の読込/保存、隣接遷移の検証、レベル別結果の記録、現在フェーズのNPC・ワールド状態適用、復元、リセット、ゲーム起動ガードとの連携。命名は既存スタイルを優先する。各MissionManagerのゲーム結果を明示的に取得できるようにする。
+- `NpcManager` は get/spawn/remove/openDialogue/changeDialogue が既存。サンタの既存カスタムIDは `edu:santa_claus_red` で `minecraft:npc` コンポーネントを持つ。過去案の `type=minecraft:npc` をそのまま当てはめず、実際のIDと固有タグ（例:santa）で識別する。未ロードチャンク、ディメンション、セレクタ、対象プレイヤーに注意。
+- `mission1_fireplace` は追加会話。独立フェーズにはしない。ツリーを見る前に会話が進む可能性やリログ時に `mission1_cleared` に戻ることは未解決。必要に応じて追加フラグ/到達判定を検討するが、勝手に実装仕様を固定しない。
+- ダイアログボタン: opening `/scriptevent edu:story accept_request`、mission1_cleared `/dialogue change @s mission1_fireplace @initiator`（実機でセレクタ・NPC起点を確認）、mission3_cleared `/scriptevent edu:story finish_story`。script eventの受信処理は未実装。NPC発火の場合は `initiator` を優先してプレイヤーを特定し、stateを検証する。不適切な順序・二重実行を無効にする。
+
+## 5. 最新リポジトリの確認結果（12/14、読み取りのみ）
+
+取得時のmain tree: `20a20a6181a64547df79c982f9a9c3d9a60bce64`。ローカルの未push変更は不明。
+
+- `AGENTS.md` が登録済み。ただしAPI基準が旧server 2.1.0の記述なので、ユーザーの最新指定（2.2.0）に修正する。また `docs/audit.md` への参照があるが今回取得したmainツリーには当該ファイルが見つからなかった。
+- `package.json` は依然 `^2.1.0` / `^2.1.0`。BP manifestはすでに2.2.0/2.1.0。前回調査ではlockの実際の解決値2.10.0/2.2.0。最新lockをCodexで確認する。
+- `scripts/main.ts` は棒→M1 Lv1、エンドロッド→M2 Lv1、ブリーズロッド→M3 Lv3 のテスト起動。StoryManagerはツリーに存在しない。`scripts/config/testMode.ts` のデバッグ設定は本番切り替え時に確認。
+- RPの `texts/en_US.lang`、`ja_JP.lang`、`languages.json` は存在。日本語に12シーン分の翻訳キーが存在。
+- BPのダイアログJSONは11ファイル。読み取った結果、ファイル名とscene_tagがずれており、openingのscene_tagが取得した11ファイルのどれにも存在しない。例: `santa_opening.json` の内容は `mission3_intro`、`santa_mission1.json` の内容は `ending`、`santa_mission3_cleared.json` は `mission3`。`santa_ending.json` もツリーに見つからない。**Codexで実際の全ファイルを再確認し、12シーン各1回、対応するファイル名と翻訳キー・ボタンコマンドの整合を回復すること。** ファイル名のズレ自体より、シーン欠落・重複が重要。元の正しい12ファイルを同梱のreference ZIPに含めるが、既存の編集を比較してから反映すること。
+- GitHub連携のブランチ作成は複数回403 `Resource not accessible by integration` で失敗。ChatGPTから実際に修正コードをcommit/pushしていない。Codexに実装を引き継ぐ理由はこの権限制限とローカル検証のため。
+
+## 6. 今回の優先修正タスク（コード編集の依頼済み）
+
+以下は前回レビューの所見。現在のローカルを確認し、すでに修正済みなら重複作業しない。各項目の現象と影響を確認し、修正後の実機検証項目を残す。
+
+### A. APIと開発環境（最優先）
+
+1. `package.json` で `"@minecraft/server": "2.2.0"`、`"@minecraft/server-ui": "2.1.0"` と完全固定。npmで正しく `package-lock.json` を再生成し、実際の解決値を確認。lockのintegrity等を手作業で推測しない。
+2. BP manifestの依存2.2.0/2.1.0を保持。AGENTS.mdにも反映。新しい型定義で型チェックし、2.2.0/2.1.0にないAPIの使用を洗い出し、同バージョンのAPIで修正する（`Player.addItem`、`Dimension.isChunkLoaded`、`Entity.getBlockStandingOn` 等も型定義で確認。推測でAPIを置換しない）。BPにdataモジュールがないため、必要性を公式スキーマと実機で確認し、必要なら新しいUUIDのdataモジュールを追加。既存header/script UUIDは変更しない。
+3. `node_modules/`、`dist/`、`lib/`、`.env` が追跡されている可能性。機密内容は表示・公開しない。生成物の追跡解除・履歴変更・広範な削除は別タスクとして扱う。実際の配布・ビルド方針を確認し、必要な`.gitignore`を提案する。
+
+### B. BP/RPアセットと表示名
+
+BP/RPのルートはそれぞれ `behavior_packs/christmas_mission/` と `resource_packs/christmas_mission/`。以下のパスは各パックからの相対。
+
+| 優先 | ファイル | 前回確認した不具合と修正方針 |
+|---|---|---|
+| 高 | RP `entity/santa_claus_red.entity.json` | `textures/entity/santa_claus_red` の実ファイルがなく、PNGは `models/entity/santa_claus_red.png` (64×64)。参照先に移す。案内NPCに不要な未定義のmove/attack/spawning animationとcontroller参照を除去。バニラ `controller.render.default` 等は無条件削除しない。 |
+| 高 | BP `blocks/snowman.block.json` / RP `textures/terrain_texture.json` | `snowman` アトラス未登録、通常ブロックPNG欠落。既存 `textures/entity/snowman.png` (128×128)、モデルのbones・UV一致を確認済み。目視で適切なら `textures/blocks/snowman.png` へコピーし登録。 |
+| 高 | BP `blocks/snowman_blink.block.json`, `stuffed_bear_blink.block.json` | `edu:change_to_entity` の登録なし。旧ワールド由来と考えられるが確証なし。必要な機能なら仕様を確認して登録、不要なら参照だけ削除。点滅のflipbookは維持。 |
+| 中 | RP `textures/flipbook_textures.json` | 赤・黄ツリーのatlas_tileが共に未定義 `christmas_tree`。それぞれ `christmas_tree_red` / `christmas_tree_yellow` へ。PNGは各128×256、2フレーム。雪だるまblinkは128×1024、8フレーム。 |
+| 中 | RP `models/blocks` と `models/entity` | `geometry.christmas_tree`、`geometry.snowman`、`geometry.stuffed_bear` が重複。前2件はメタデータ差あり、bones/UV一致。ブロックとエンティティでIDを分離し、参照先を同時修正。 |
+| 中 | RP `blocks.json` | ブロックIDの `edu:` 不足。現行BPと照合。fake_portal/portrait/table/present_box等は取得したBPには定義がない（別途建築アセット作業の可能性あり）。後日の追加予定・ローカル差分を確認し、不要な古い設定だけ整理。 |
+| 中 | RP `texts/` | 16ブロック・1アイテム・6エンティティの全23種を補完する言語ファイルは作成済み、最新mainにも存在。新規BPがあれば追記。`entity.myname:edu:gift_box.name` は誤記。item/blockのデフォルト翻訳キーを実機で確認。 |
+| 高 | BP `dialogue/` と RP `texts/` | 12シーンが揃っているか、scene_tag、rawtext翻訳キー、ボタンコマンドを照合。現在のmainにはopening欠落の所見。下記reference ZIPを参照。 |
+
+主要エンティティ6体のBP/RP ID一致、ギフトボックス12種のテクスチャ・主要サウンド定義10種に対応するogg・ヒント画像は前回存在を確認済み。ファイル存在確認と実際の描画・アニメーションは別なので実機で検証する。
+
+### C. TypeScriptの不具合（優先修正）
+
+| 対象 | 修正方針 |
+|---|---|
+| `scripts/main.ts` | テストアイテムを連打すると新しいManagerが並行して起動する。1人1ワールド・共通ステージなので、ゲーム全体（リザルト/後処理を含む）を排他し、try/finallyで解除。既存テスト入口は残す。将来StoryManagerでも同じガードを使用。 |
+| M1 `mission1StageManager.ts` | 例外時の移動制限、BGM、アクションバー、イベントを安全に解放。金床演出のasync Promise executorは例外で未解決になり得る。購読とタイムアウトを確実に解除し、失敗演出のステージ復旧を確認。床の復旧範囲・本番座標は勝手に変更しない。 |
+| M2 `sortingManager.ts` | resetでstopInputを呼ぶ。購読を重複させない。setCurrentGiftDataで受け付けを有効化する現行順序を考慮し、startListeningで既存購読を解除するだけで受付falseにならないよう注意。対象プレイヤー・ディメンションの確認も検討。 |
+| M2 `giftManager.ts` | removeがcurrentGift未定義でもintervalを解除。checkCollectedで無効entityを検出したら監視停止。 |
+| M2 `mission2Manager.ts` / `craneManager.ts` | タイムアップ時に搬送中のasync処理とentity削除が競合する。終了フラグ・保留タスクの完了/キャンセルを整理し、終了後に次の箱を生成しない。異常終了でも購読・BGM・interval・entityを解放する。 |
+| M3 `mission3Manager.ts` / `hintGenerator.ts` | generateの内部上限300回を同期whileが無限に再試行。有限の再生成・必要に応じて箱の再配置・tickを譲る・安全終了を用いる。問題条件や正解数上限を緩めて誤魔化さない。 |
+| M3 `mission3Manager.ts` | clearMissionが別イベント内でawaitされる間にrunGameが先に終了、タイムアウトと競合する。結果を一度だけ確定し、終了処理は共通のpromise等でrunGameからawait可能に。クリア/時間切れ後に開封演出から遅れて判定されないようにする。クリア時刻を固定し、演出時間による得点の減少を防ぐ。リセット前に保留中の開封処理の完了または無効化を保証する。 |
+| M3 `mission3Manager.ts` | ヒントフォームの多重起動や購読重複を防止、フォーム終了後に再購読する条件を検証。例外・切断時の購読、箱、ランドマーク、ヒントアイテムの後処理。 |
+| M3 `landmarkManager.ts` | ランドマークspawnの失敗をログのみで継続すると必要なRecordが欠落する。安全終了または再生成。 |
+| `scripts/utils/effect.ts` | interval中のplayer/entity無効化をisValidで検査、参照例外でもintervalを解除。 |
+
+追加の候補: `waitChunkLoaded` の無限待機（利用箇所を確認し、必要ならタイムアウト）。デバッグログの本番無効化、エンティティスポーンタグの異常終了時回収。これらは既存挙動を確認し、不要な全面リファクタリングを避ける。
+
+## 7. ダイアログ・翻訳の引き継ぎ
+
+以前作成した正しい12シーン・日本語/英語lang・AGENTS.md・audit.mdは添付の `reference/christmas_review_and_dialogue.zip` に保持する。これは古い配布物であり、**既存ファイルの一括上書きは禁止**。特にAGENTS.mdのAPI値は旧方針なので最新版に合わせる。scene_tag・翻訳キー・ボタン名・commandsの照合に用いる。
+
+翻訳キー: `dialog.santa.name`、`dialog.santa.<scene_tag>.text`、ボタンがある場合は `.button`。全シーンでrawtext translateを使用。日本語教材を英語ロケールでも遊べるよう、前回の配布物ではen_USのアセット名は英語、台詞は日本語とした（暫定方針）。変更前に既存の文言を尊重する。
+
+### 合意済み台詞（以前の配布物から抜粋）
+
+```properties
+dialog.santa.name=サンタクロース
+dialog.santa.opening.text=おお、よく きてくれたね！ わしは サンタクロースじゃ。もうすぐ クリスマスだというのに、まだ じゅんびが おわっておらんのじゃ。せかいじゅうの こどもたちが たのしみに まっておる。どうじゃ？ わしの おてつだいを してくれんか？
+dialog.santa.opening.button=もちろん！
+dialog.santa.mission1_intro.text=ありがとう！ まずは、プレゼントこうじょうへ いきたいのじゃが、こまったことが あってな。この いえの まほうの だんろは、クリスマスツリーの ちからで うごくのじゃ。ところが、ツリーを つくる きかいが こわれてしまったんじゃ。おくの へやにある きかいを なおしてくれんか？
+dialog.santa.mission1.text=クリスマスツリーを つくる きかいは、おくの へやに あるぞ。きかいの しじを よく みるのじゃ。きみなら きっと なおせるはずじゃ！
+dialog.santa.mission1_cleared.text=おお！ みごとじゃ！ きかいが なおったようじゃな。いえの そとを みてごらん。きみが つくってくれた クリスマスツリーが あるはずじゃ！
+dialog.santa.mission1_cleared.button=みに いこう！
+dialog.santa.mission1_fireplace.text=あの ツリーの おかげで、だんろに まほうの ちからが やどったぞ！ さあ、だんろの なかに はいってごらん。プレゼントこうじょうへ つれていって くれるぞ！
+dialog.santa.mission2_intro.text=ぶじに ついたようじゃな！ ここは プレゼントこうじょうじゃ。こどもたちに とどける プレゼントが たくさん あるぞ。じゃが、まだ しわけが おわっておらんのじゃ。しわけロボットを つかって、プレゼントを ただしく しわけてくれんか？
+dialog.santa.mission2.text=プレゼントの つつみがみや リボンの いろを よく みるんじゃぞ。しわけの ルールを よく たしかめてな。こどもたちに プレゼントが ちゃんと とどくよう、たのんだぞ！
+dialog.santa.mission2_cleared.text=いやあ、たすかったぞ！ これで プレゼントの じゅんびが ずいぶん すすんだわい。じゃが、あと ひとつだけ おねがいが あるんじゃ。つぎは わしの いえの 2かいへ むかっておくれ。さいごの おしごとを おねがいするぞ！
+dialog.santa.mission3_intro.text=ここには、たくさんの プレゼントが しまってあるぞ。ところが、いま ひつような プレゼントが どこにあるのか わからなくなってしまってな。のこっているのは、いくつかの てがかりだけじゃ。てがかりを よく かんがえて、ひつような プレゼントを ぜんぶ みつけてくれんか？
+dialog.santa.mission3.text=てがかりは、ひとつひとつ よく たしかめるんじゃぞ。プレゼントの いろや おいてある ばしょに ちゅうもくじゃ。よく かんがえれば、きっと みつかるはずじゃ！
+dialog.santa.mission3_cleared.text=おお、ぜんぶ みつけてくれたのか！ ほんとうに みごとじゃ！ これで クリスマスに ひつような ものが すべて そろったぞ。きみが てつだってくれた おかげじゃ。ほんとうに ありがとう！
+dialog.santa.mission3_cleared.button=おてつだい かんりょう！
+dialog.santa.ending.text=きみの おかげで、クリスマスの じゅんびは ばっちりじゃ！ むずかしい おしごとも、よく かんがえて さいごまで やりとげてくれたな。きみは もう りっぱな サンタクロースの じょしゅじゃ！ さあ、わしも せかいじゅうの こどもたちに プレゼントを とどけに いくとしよう。メリークリスマス！
+```
+
+## 8. 作業順序と完了条件
+
+### 今回のスコープ
+
+1. `git status`、現在のブランチ、既存差分を確認。未コミット作業を消さない。作業用ブランチで進める。
+2. AGENTS.mdの最新API指定、依存バージョン固定、BP/RPの参照漏れ修正。
+3. TypeScriptの実行時不具合修正。ゲームルールの変更と分ける。
+4. ダイアログ12シーン・翻訳の整合修復。
+5. JSON構文、参照先、アトラス、名前空間、全scene_tag、翻訳キー、依存バージョンを検証。`npm ci`（lock再生成後）、`npx tsc --noEmit`、`npm run build`、`npm run lint` を可能な範囲で実行。利用するバージョンの型定義で確認する。ビルドコマンドがローカル配布先を変更しないか先に確認。実施できない検証を明記する。
+6. `docs/audit.md` または作業報告書に修正項目、判断、変更ファイル、残課題、テスト結果を記録。mainへの直接push・無断マージは禁止。開発者が差分をレビューする。
+
+### 次工程（今回は自動着手しない）
+
+StoryManager本体、既存ゲーム結果との統合、NPCのシーン遷移、レベル選択ボタン、途中終了時の復元、暖炉・ツリー・エリア解放のワールド演出。本番座標と構造物IDは開発者の建築完了後に確定する。
+
+### 実機テストチェックリスト
+
+- サンタの描画・ダイアログ、ブロックとアイテム名称、点滅アニメーション、各言語で翻訳キーがそのまま表示されないこと。
+- ミッション1〜3の全レベルを個別に起動、クリア・失敗・再挑戦。アイテム連打による二重起動なし。正誤、スコア、結果フォームが現行仕様通り。
+- Mission2搬送中の時間切れ、Mission3開封中の時間切れ・最終正解・ヒント表示中終了。異常終了後に購読、移動制限、BGM、アイテム、エンティティが残らないこと。
+- StoryManager実装後: 初回/再参加/途中終了/再挑戦/Lv3任意/解放状態復元/全シーンの遷移。ツリーが家の外に出現、暖炉1箇所が起動、工場と家・2階の移動、完了報告が正しいこと。
+
+## 9. 不明・未確定事項と優先順位
+
+- この資料作成時点でGitHubの書き込みはせず、コード修正・npmビルド・Minecraft実機検証は実施していない。修正済みと扱わない。
+- 本番ワールドの各ステージ座標・NPC移動先・構造物・解放方法は未確定。以前のチャットのテスト座標から推測しない。
+- Mission1 Lv3の立体化、Mission2のゲーム時間など旧案と現行値の差は、現行実装を保持して開発者判断を待つ。現行ステート名・進行データを優先する。
+- 新規の家具（連結テーブル、椅子・透明なrideableエンティティ）、トナカイの開発は別会話で進めていた。本リポジトリの最新mainに該当BP/RP定義がない場合、別作業の成果を無断で追加・削除しない。椅子の `on_rider_exit_event` は過去の実機で不発かつ座席位置調整に影響したため削除した経緯あり。
+- 仕様・実装の優先順: 最新ユーザー指示 > 既存の合意済み仕様 > 現行コードを確認したうえでの修正 > 過去の提案。差がある場合は無断変更せず記録。
+
+## 10. 今後のChatGPT ↔ Codexの同期
+
+仕様検討は元のChatGPTプロジェクトで継続。重要な決定は `docs/` に記録し、Codexは作業報告書・変更内容を同じリポジトリに残す。開発者がレビュー/テストしてpushすれば、ChatGPT側で最新ソースを読み取りレビューできる。Codexのセッションに元のチャット履歴が自動的に全部移ることを前提としない。
