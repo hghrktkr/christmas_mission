@@ -3,7 +3,7 @@
   "minecraft:npc_dialogue": {
     "scenes": [
       {
-        "scene_tag": "mission3_cleared",
+        "scene_tag": "mission3_intro",
         "npc_name": {
           "rawtext": [
             {
@@ -14,24 +14,10 @@
         "text": {
           "rawtext": [
             {
-              "translate": "dialog.santa.mission3_cleared.text"
+              "translate": "dialog.santa.mission3_intro.text"
             }
           ]
-        },
-        "buttons": [
-          {
-            "name": {
-              "rawtext": [
-                {
-                  "translate": "dialog.santa.mission3_cleared.button"
-                }
-              ]
-            },
-            "commands": [
-              "/scriptevent edu:story finish_story"
-            ]
-          }
-        ]
+        }
       }
     ]
   }

@@ -3,7 +3,7 @@
   "minecraft:npc_dialogue": {
     "scenes": [
       {
-        "scene_tag": "mission1_intro",
+        "scene_tag": "mission2",
         "npc_name": {
           "rawtext": [
             {
@@ -14,7 +14,7 @@
         "text": {
           "rawtext": [
             {
-              "translate": "dialog.santa.mission1_intro.text"
+              "translate": "dialog.santa.mission2.text"
             }
           ]
         }

@@ -2,7 +2,7 @@
 
 ## プロジェクト概要
 - Minecraft Education 向けクリスマスワールド。小学生（低学年を含む）が対象。1人1ワールドを想定する。
-- TypeScript / ScriptAPI を使用する。従来の基準は server 2.1.0 / server-ui 2.1.0。現状の manifest と npm lock の差異は docs/audit.md を参照し、対応バージョンを確認するまで勝手に更新しない。
+- TypeScript / ScriptAPI を使用する。`@minecraft/server` は 2.2.0、`@minecraft/server-ui` は 2.1.0 に完全固定し、package.json・lock・BP manifest を一致させる。
 
 ## ディレクトリ
 - `scripts/`: TypeScript。設定は `config/`、共通処理は `managers/`・`utils/`、個別ゲームは `missions/`。
@@ -18,7 +18,7 @@
 - 再参加時は進行を復元し、中断したゲームを安全に初期化する。何度も適用可能なワールド状態と、一度限りの演出を分離する。
 - NPCはサンタクロース一人。既存 `NpcManager` を活用する。ゲームの詳細なルールは紙のプリントで説明する。
 - Mission1: ツリー製造機を修理し、家の外にツリーを完成させる。ツリーの魔法で暖炉が起動し、Mission2へ移動できる。
-- Mission2: プレゼントの仕分け。Mission3: 手がかりをもとに必要なプレゼントを探索。ヒントアイテム管理はMission3側に限定する。
+- Mission2: プレゼントの仕分け。Mission3: 手がかりをもとに必要なプレゼントを探索。ヒントアイテム管理はMission3側に限定する。消去は実機確認済みの `clear @s edu:hint` を維持する。
 - NPCの名前、台詞、ボタンはRPの `texts/ja_JP.lang` の `dialog.santa.*` 翻訳キーで管理する。低学年向けのひらがな・カタカナ、文節スペースを基本とする。
 - `mission1_fireplace` は MISSION1_CLEARED 内の追加シーンであり、独立したフェーズではない。
 

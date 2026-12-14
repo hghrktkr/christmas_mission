@@ -35,7 +35,7 @@ export class CraneManager {
     });
 
     for (const crane of cranes) {
-      crane.remove();
+      if (crane.isValid) crane.remove();
     }
   }
 
@@ -54,8 +54,6 @@ export class CraneManager {
 
     try {
       await this.moveTo([{ entity: this.crane, destination: Mission2Config.craneStartPosition }]);
-    } catch (e) {
-      systemMessage(`[CraneManager resetCranePos] エラー: ${e}`);
     } finally {
       this.moving = false;
     }
@@ -98,8 +96,6 @@ export class CraneManager {
       ]);
 
       await this.openArm(10);
-    } catch (e) {
-      systemMessage(`[CraneManager transportGift] エラー: ${e}`);
     } finally {
       this.moving = false;
     }
@@ -129,8 +125,8 @@ export class CraneManager {
 
       for (const target of moveLocations) {
         if (!target.entity.isValid) {
-          systemMessage(`[CraneManager moveTo] エンティティ${target.entity.typeId}が無効です`);
-          throw new Error(`[CraneManager moveTo] エンティティ${target.entity.typeId}が無効です`);
+          systemMessage(`[CraneManager moveTo] エンティティが無効です`);
+          throw new Error(`[CraneManager moveTo] エンティティが無効です`);
         }
 
         target.entity.teleport({

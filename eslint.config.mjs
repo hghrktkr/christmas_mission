@@ -1,8 +1,8 @@
 import minecraftLinting from "eslint-plugin-minecraft-linting";
 import tsParser from "@typescript-eslint/parser";
-import ts from "@typescript-eslint/eslint-plugin";
 
 export default [
+  { ignores: ["lib/**", "dist/**"] },
   {
     files: ["scripts/**/*.ts"],
     languageOptions: {
@@ -10,7 +10,6 @@ export default [
       ecmaVersion: "latest",
     },
     plugins: {
-      ts,
       "minecraft-linting": minecraftLinting,
     },
     rules: {

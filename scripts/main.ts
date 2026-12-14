@@ -4,19 +4,23 @@ import { Mission1StageManager } from "./missions/mission1/mission1StageManager";
 import { Mission2Manager } from "./missions/mission2/mission2Manager";
 import { Mission3Manager } from "./missions/mission3/mission3Manager";
 
-world.afterEvents.itemUse.subscribe((ev) => {
-  if (ev.itemStack.typeId === MinecraftItemTypes.Stick) {
-    const mission1 = new Mission1StageManager("lv1");
-    mission1.runGame(ev.source);
-  }
+// 1ワールドで共有するステージは、リザルトを閉じるまで占有する。
+let active = false;
+world.afterEvents.itemUse.subscribe(async ({ source, itemStack }) => {
+  if (active || !source.isValid) return;
+  const type = itemStack.typeId;
+  if (type !== MinecraftItemTypes.Stick && type !== MinecraftItemTypes.EndRod && type !== MinecraftItemTypes.BreezeRod)
+    return;
 
-  if (ev.itemStack.typeId === MinecraftItemTypes.EndRod) {
-    const mission2 = new Mission2Manager("lv1");
-    mission2.runGame(ev.source);
-  }
-
-  if (ev.itemStack.typeId === MinecraftItemTypes.BreezeRod) {
-    const mission3 = new Mission3Manager("lv3");
-    mission3.runGame(ev.source);
+  active = true;
+  try {
+    if (type === MinecraftItemTypes.Stick) await new Mission1StageManager("lv1").runGame(source);
+    else if (type === MinecraftItemTypes.EndRod) await new Mission2Manager("lv1").runGame(source);
+    else await new Mission3Manager("lv3").runGame(source);
+  } catch (error) {
+    console.error(String(error));
+    if (source.isValid) source.sendMessage("ゲームを ちゅうししたよ。もういちど やってみてね。");
+  } finally {
+    active = false;
   }
 });

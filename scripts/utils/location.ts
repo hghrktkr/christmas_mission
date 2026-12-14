@@ -1,6 +1,14 @@
 // 座標に関するユーティリティ
 
-import { BlockVolume, Dimension, DimensionLocation, system, Vector3, world } from "@minecraft/server";
+import {
+  BlockVolume,
+  LocationInUnloadedChunkError,
+  Dimension,
+  DimensionLocation,
+  system,
+  Vector3,
+  world,
+} from "@minecraft/server";
 import { isTestMode } from "../config/testMode";
 import { systemMessage } from "./message";
 
@@ -22,7 +30,12 @@ export function convertToDLoc(dimension: Dimension, location: Vector3): Dimensio
 
 /** チャンクロードを待つ */
 export async function waitChunkLoaded(dim: Dimension, loc: Vector3): Promise<void> {
-  while (!dim.isChunkLoaded(loc)) {
+  for (;;) {
+    try {
+      if (dim.getBlock(loc)) break;
+    } catch (error) {
+      if (!(error instanceof LocationInUnloadedChunkError)) throw error;
+    }
     await system.waitTicks(10);
     systemMessage("[waitChunkLoaded] waiting...");
   }

@@ -37,10 +37,11 @@ export class LandmarkManager {
 
     // ランダムに取り出してスポーン
     for (const type of this.landmarkTypes) {
+      let entity: Entity | undefined;
       try {
         const location = locations.splice(Math.floor(Math.random() * locations.length), 1)[0];
 
-        const entity = world.getDimension(mission3Config.dimensionId).spawnEntity(type, location);
+        entity = world.getDimension(mission3Config.dimensionId).spawnEntity(type, location);
         // クリーンアップ用タグ付与
         entity.addTag("mission3_landmark");
         // 識別用タグ
@@ -51,7 +52,9 @@ export class LandmarkManager {
           location,
         };
       } catch (error) {
+        if (entity?.isValid) entity.remove();
         systemMessage(`[LandmarkManager spawnLandmarks] error: ${error}`);
+        throw error;
       }
     }
 

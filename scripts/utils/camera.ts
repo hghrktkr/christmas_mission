@@ -20,14 +20,9 @@ export type CameraSequenceOptions = {
 };
 
 export class CameraController {
-
   private static timeouts = new Map<string, number[]>();
 
-  static play(
-    player: Player,
-    steps: CameraKeyframe[],
-    options?: CameraSequenceOptions
-  ) {
+  static play(player: Player, steps: CameraKeyframe[], options?: CameraSequenceOptions) {
     const id = player.id;
 
     // 既存停止
@@ -37,39 +32,35 @@ export class CameraController {
     let accumulatedTick = 0;
 
     steps.forEach((step, index) => {
-
       const tickDelay = accumulatedTick;
 
       const handle = system.runTimeout(() => {
-
+        if (!player.isValid) return this.stop(player);
         step.onStart?.();
 
         player.camera.setCamera("minecraft:free", {
           location: step.location,
 
-          ...(step.lookAt
-            ? { facingLocation: step.lookAt }
-            : step.rotation
-            ? { rotation: step.rotation }
-            : {}),
+          ...(step.lookAt ? { facingLocation: step.lookAt } : step.rotation ? { rotation: step.rotation } : {}),
 
           easeOptions: {
             easeTime: step.duration,
-            easeType:  step.easeType ?? EasingType.InOutSine,
-          }
+            easeType: step.easeType ?? EasingType.InOutSine,
+          },
         });
 
         // 終了イベント
         const endHandle = system.runTimeout(() => {
+          if (!player.isValid) return this.stop(player);
           step.onEnd?.();
 
           if (index === steps.length - 1) {
+            this.timeouts.delete(id);
             options?.onComplete?.();
           }
         }, step.duration * 20);
 
         handles.push(endHandle);
-
       }, tickDelay);
 
       handles.push(handle);
@@ -85,11 +76,11 @@ export class CameraController {
     const handles = this.timeouts.get(id);
 
     if (handles) {
-      handles.forEach(h => system.clearRun(h));
+      handles.forEach((h) => system.clearRun(h));
       this.timeouts.delete(id);
     }
 
-    player.camera.clear();
+    if (player.isValid) player.camera.clear();
   }
 
   static skip(player: Player) {
