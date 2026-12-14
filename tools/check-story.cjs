@@ -7,7 +7,10 @@ let mode = "Creative",
   beforeMode,
   afterRule,
   settingsTick;
-const savedRules = new Map();
+const declarations = fs.readFileSync(require.resolve("@minecraft/server/index.d.ts"), "utf8");
+const enumBody = declarations.split("export enum GameRule {")[1].split("}")[0];
+const gameRules = Object.fromEntries([...enumBody.matchAll(/(\w+) = '(\w+)'/g)].map(([, name, key]) => [name, key]));
+assert.equal(Object.keys(gameRules).length, 37);
 class Player {
   getGameMode() {
     return mode;
@@ -78,15 +81,13 @@ const p = Object.assign(new Player(), {
 const api = {
   Player,
   GameMode: { Adventure: "Adventure" },
-  GameRule: { ShowCoordinates: "showCoordinates", KeepInventory: "keepInventory", RandomTickSpeed: "randomTickSpeed" },
+  GameRule: gameRules,
   PlayerPermissionLevel: { Operator: 2 },
   StructureSaveMode: { World: "World" },
   InputPermissionCategory: { Camera: 1, Movement: 2 },
   world: {
     getDimension: () => dim,
     gameRules: { showCoordinates: true, keepInventory: true, randomTickSpeed: 3 },
-    getDynamicProperty: (k) => savedRules.get(k),
-    setDynamicProperty: (k, v) => savedRules.set(k, v),
     beforeEvents: { playerGameModeChange: { subscribe: (f) => (beforeMode = f) } },
     getAllPlayers: () => [p],
     afterEvents: {
@@ -161,7 +162,18 @@ afterRule({ rule: "showCoordinates" });
 assert(rules.showCoordinates);
 settings.missionCoordinates(false);
 assert(!rules.showCoordinates);
-assert.equal(savedRules.size, 1);
+const expected = moduleAt("config/gameRuleConfig").gameRuleConfig;
+assert.equal(Object.keys(expected).length, 37);
+for (const key of Object.values(gameRules)) {
+  const value = expected[key];
+  assert.equal(rules[key], value, key);
+  rules[key] = typeof value === "number" ? value + 1 : !value;
+  afterRule({ rule: key });
+  assert.equal(rules[key], value, key);
+}
+assert.equal(rules.maxCommandChainLength, 0);
+assert.equal(rules.functionCommandLimit, 5);
+assert.equal(rules.fireDamage, false);
 assert.equal(controls.size, 2);
 assert(!inventory[0]);
 assert(inventory[1]);

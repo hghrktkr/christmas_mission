@@ -361,6 +361,14 @@ export class Mission1StageManager {
       player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
       await system.waitTicks(40);
       if (player.isValid && !isStopping()) player.applyDamage(200, { cause: EntityDamageCause.lava });
+      // 炎ダメージが無効で生き残ったとき、復元する床に埋まらないようにする。
+      if (
+        player.isValid &&
+        (player.getComponent("minecraft:health")?.currentValue ?? 0) > 0 &&
+        player.location.y < stageOrigin.y + 1
+      ) {
+        player.teleport(this.getData().spawnPointRoom);
+      }
     } finally {
       restoreStage();
     }
