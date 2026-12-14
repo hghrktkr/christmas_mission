@@ -1,4 +1,5 @@
 import {
+  BlockVolume,
   EntityDamageCause,
   EntityHurtAfterEvent,
   InputPermissionCategory,
@@ -16,6 +17,26 @@ import { broadcastTitle, setActionBar, systemMessage } from "../../utils/message
 import { convertToDLoc, isSameLocation, makeBlockVolume, offset, toBlockLocation } from "../../utils/location";
 import { fadeTp } from "../../utils/teleport";
 import { MinecraftBlockTypes } from "@minecraft/vanilla-data";
+
+// 通常のカーペット16色だけを対象にする。苔のカーペットは建築として残す。
+const carpetTypes = [
+  MinecraftBlockTypes.WhiteCarpet,
+  MinecraftBlockTypes.OrangeCarpet,
+  MinecraftBlockTypes.MagentaCarpet,
+  MinecraftBlockTypes.LightBlueCarpet,
+  MinecraftBlockTypes.YellowCarpet,
+  MinecraftBlockTypes.LimeCarpet,
+  MinecraftBlockTypes.PinkCarpet,
+  MinecraftBlockTypes.GrayCarpet,
+  MinecraftBlockTypes.LightGrayCarpet,
+  MinecraftBlockTypes.CyanCarpet,
+  MinecraftBlockTypes.PurpleCarpet,
+  MinecraftBlockTypes.BlueCarpet,
+  MinecraftBlockTypes.BrownCarpet,
+  MinecraftBlockTypes.GreenCarpet,
+  MinecraftBlockTypes.RedCarpet,
+  MinecraftBlockTypes.BlackCarpet,
+];
 
 // ステージの破壊・復旧
 export class Mission1StageManager {
@@ -116,7 +137,14 @@ export class Mission1StageManager {
 
   /** 初期化 */
   private initialize(player: Player): void {
-    const { spawnPointRoom } = this.getData();
+    const { spawnPointRoom, spawnPointStage, stageOrigin } = this.getData();
+    if (this.lv === "lv1") {
+      // 開始マスから対角のマスまで、足元の高さ1層だけを挑戦ごとに一度処理する。
+      const corner = { x: stageOrigin.x, y: spawnPointStage.y, z: stageOrigin.z };
+      player.dimension.fillBlocks(new BlockVolume(corner, spawnPointStage), MinecraftBlockTypes.Air, {
+        blockFilter: { includeTypes: carpetTypes },
+      });
+    }
     const dLoc = convertToDLoc(player.dimension, spawnPointRoom);
 
     this.correctPos = undefined;
@@ -190,7 +218,7 @@ export class Mission1StageManager {
 
   /** 正解位置を表すタイトルの文面を、レベルに応じて作成する */
   private makeCorrectPosText(): string {
-    const { stageOrigin } = this.getData();
+    const { spawnPointStage } = this.getData();
 
     if (!this.correctPos) {
       systemMessage(`[Mission1StageManager makeCorrectPosText] 正解の座標が${this.correctPos}です`);
@@ -204,8 +232,8 @@ export class Mission1StageManager {
         // lv1のとき：相対位置を作成して表示
 
         const relativePos: Vector2 = {
-          x: this.correctPos.x - stageOrigin.x + 1,
-          y: this.correctPos.z - stageOrigin.z + 1,
+          x: this.correctPos.x - spawnPointStage.x,
+          y: this.correctPos.z - spawnPointStage.z,
         };
 
         titleText = `§a(~${relativePos.x}, ~${relativePos.y})へいどうしよう！`;
@@ -246,14 +274,8 @@ export class Mission1StageManager {
       await fadeTp(player, randomLoc, 3, 3);
       player.setRotation(randomRot);
     } else {
-      const startLoc = {
-        x: spawnPointStage.x,
-        y: spawnPointStage.y + 1,
-        z: spawnPointStage.z,
-      };
-
-      await fadeTp(player, startLoc, 3, 3);
-      player.setRotation({ x: 0, y: 0 });
+      await fadeTp(player, spawnPointStage, 3, 3);
+      player.setRotation({ x: 0, y: 180 });
     }
   }
 

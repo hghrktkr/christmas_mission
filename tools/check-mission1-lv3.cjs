@@ -60,13 +60,19 @@ const player = {
 };
 const { Mission1StageManager } = load("missions/mission1/mission1StageManager", {
   "@minecraft/server": {
+    BlockVolume: class {
+      constructor(from, to) {
+        this.from = from;
+        this.to = to;
+      }
+    },
     InputPermissionCategory: { Movement: 1 },
     EntityDamageCause: { entityExplosion: 1 },
     LocationInUnloadedChunkError: Unloaded,
     LocationOutOfWorldBoundariesError: Outside,
     system: { waitTicks: async () => {} },
   },
-  "@minecraft/vanilla-data": {},
+  "@minecraft/vanilla-data": { MinecraftBlockTypes: new Proxy({}, { get: (_, name) => name }) },
   "../../config/mission1Config": { mission1Config: config },
   "../../utils/message": { systemMessage() {}, broadcastTitle() {}, setActionBar() {} },
   "../../utils/location": {
@@ -77,6 +83,14 @@ const { Mission1StageManager } = load("missions/mission1/mission1StageManager", 
   "../../utils/teleport": {
     fadeTp: async (p, start) => {
       rounds++;
+      if (game.lv === "lv1") {
+        assert.deepEqual(start, { x: -804, y: 71, z: 758 });
+        const { x, y, z } = game.correctPos;
+        assert(y === 71 && x >= -813 && x <= -805 && z >= 749 && z <= 757);
+        assert(game.makeCorrectPosText().includes("(~" + (x - start.x) + ", ~" + (z - start.z) + ")"));
+        p.location = game.correctPos;
+        return;
+      }
       assert.equal(start.x % 1, 0.5);
       assert.equal(start.z % 1, 0.5);
       assert.notEqual(game.correctPos.y, start.y);
@@ -84,6 +98,29 @@ const { Mission1StageManager } = load("missions/mission1/mission1StageManager", 
     },
   },
 });
+async function testStageStart() {
+  let fills = 0;
+  player.setSpawnPoint = (pos) => assert.deepEqual(pos, { x: -811, y: 71, z: 745 });
+  player.dimension.fillBlocks = (area, type, options) => {
+    fills++;
+    assert.deepEqual(area.from, { x: -813, y: 71, z: 749 });
+    assert.deepEqual(area.to, { x: -804, y: 71, z: 758 });
+    assert.equal(type, "Air");
+    const types = new Set(options.blockFilter.includeTypes);
+    assert.equal(types.size, 16);
+    for (const name of types) assert(name.endsWith("Carpet") && !name.includes("Moss"));
+  };
+  for (const lv of ["lv2", "lv3"]) new Mission1StageManager(lv).initialize(player);
+  assert.equal(fills, 0);
+  game = new Mission1StageManager("lv1");
+  rounds = 0;
+  assert(await game.runGame(player));
+  assert.equal(rounds, 5);
+  assert.equal(fills, 1);
+  assert(await game.runGame(player));
+  assert.equal(fills, 2);
+  console.log("Mission1 spawn, Lv1 carpet bounds, filter, relative targets and retry OK");
+}
 async function test() {
   game = new Mission1StageManager("lv3");
   const [green, red, yellow] = ["green", "red", "yellow"].map((c) => "minecraft:" + c + "_concrete");
@@ -128,6 +165,7 @@ async function test() {
   assert.equal(rounds, 9);
   assert.equal(respawns, 2);
   assert(movement);
+  await testStageStart();
   console.log("Mission1 Lv3: floor bounds, obstacles, 1000 draws, failure, retry and clear OK");
 }
 test().catch((error) => {
