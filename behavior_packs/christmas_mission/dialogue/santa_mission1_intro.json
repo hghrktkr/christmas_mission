@@ -1,0 +1,24 @@
+{
+  "format_version": "1.17",
+  "minecraft:npc_dialogue": {
+    "scenes": [
+      {
+        "scene_tag": "mission1_intro",
+        "npc_name": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.name"
+            }
+          ]
+        },
+        "text": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.mission1_intro.text"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

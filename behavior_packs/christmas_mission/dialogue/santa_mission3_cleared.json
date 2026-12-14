@@ -1,0 +1,38 @@
+{
+  "format_version": "1.17",
+  "minecraft:npc_dialogue": {
+    "scenes": [
+      {
+        "scene_tag": "mission3_cleared",
+        "npc_name": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.name"
+            }
+          ]
+        },
+        "text": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.mission3_cleared.text"
+            }
+          ]
+        },
+        "buttons": [
+          {
+            "name": {
+              "rawtext": [
+                {
+                  "translate": "dialog.santa.mission3_cleared.button"
+                }
+              ]
+            },
+            "commands": [
+              "/scriptevent edu:story finish_story"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

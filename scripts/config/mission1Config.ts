@@ -2,7 +2,7 @@ import { Vector3 } from "@minecraft/server";
 import { GameLevel } from "./gameConfig";
 
 export interface Mission1Data {
-  // スポーンポイント
+  // プレイヤーの足元座標。spawnPointStage は固定開始時のみ使用する。
   spawnPointRoom: Vector3;
   spawnPointStage: Vector3;
 
@@ -33,12 +33,16 @@ export interface Mission1GameRule {
   randomRotate: boolean;
 }
 
+const roomSpawn = { x: -811, y: 71, z: 745 };
+const stageStart = { x: -804, y: 71, z: 758 };
+
 export const mission1Config: Record<GameLevel, Mission1Data> = {
   lv1: {
-    spawnPointRoom: { x: 5, y: 0, z: -3 },
-    spawnPointStage: { x: 0, y: 0, z: 0 },
+    spawnPointRoom: roomSpawn,
+    spawnPointStage: { x: -813, y: 71, z: 749 },
 
-    stageOrigin: { x: 1, y: -1, z: 1 },
+    // 開始マスから X・Z ともに +1 ～ +9 が出題範囲。原点は床の最小座標。
+    stageOrigin: { x: -812, y: 70, z: 750 },
     stageOffset: { x: 8, y: 0, z: 8 }, // size = origin + offset
 
     rule: {
@@ -50,8 +54,8 @@ export const mission1Config: Record<GameLevel, Mission1Data> = {
   },
 
   lv2: {
-    spawnPointRoom: { x: 5, y: -64, z: -3 },
-    spawnPointStage: { x: 0, y: -64, z: 0 },
+    spawnPointRoom: roomSpawn,
+    spawnPointStage: stageStart,
 
     stageOrigin: { x: 0, y: -65, z: 0 },
     stageOffset: { x: 9, y: 0, z: 9 },
@@ -65,8 +69,8 @@ export const mission1Config: Record<GameLevel, Mission1Data> = {
   },
 
   lv3: {
-    spawnPointRoom: { x: 5, y: -64, z: -3 },
-    spawnPointStage: { x: 0, y: -64, z: 0 },
+    spawnPointRoom: roomSpawn,
+    spawnPointStage: stageStart,
 
     stageOrigin: { x: 0, y: -65, z: 0 },
     stageOffset: { x: 9, y: 0, z: 9 },

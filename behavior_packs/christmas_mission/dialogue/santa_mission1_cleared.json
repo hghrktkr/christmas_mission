@@ -1,0 +1,38 @@
+{
+  "format_version": "1.17",
+  "minecraft:npc_dialogue": {
+    "scenes": [
+      {
+        "scene_tag": "mission1_cleared",
+        "npc_name": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.name"
+            }
+          ]
+        },
+        "text": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.mission1_cleared.text"
+            }
+          ]
+        },
+        "buttons": [
+          {
+            "name": {
+              "rawtext": [
+                {
+                  "translate": "dialog.santa.mission1_cleared.button"
+                }
+              ]
+            },
+            "commands": [
+              "/dialogue change @s mission1_fireplace @initiator"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "format_version": "1.17",
+  "minecraft:npc_dialogue": {
+    "scenes": [
+      {
+        "scene_tag": "opening",
+        "npc_name": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.name"
+            }
+          ]
+        },
+        "text": {
+          "rawtext": [
+            {
+              "translate": "dialog.santa.opening.text"
+            }
+          ]
+        },
+        "buttons": [
+          {
+            "name": {
+              "rawtext": [
+                {
+                  "translate": "dialog.santa.opening.button"
+                }
+              ]
+            },
+            "commands": [
+              "/scriptevent edu:story accept_request"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
