@@ -1,4 +1,5 @@
 import { PlayerPermissionLevel, Player, system, world, Vector3 } from "@minecraft/server";
+import { fireplaces } from "../config/missionAccess";
 import { GameLevel } from "../config/gameConfig";
 import {
   DEFAULT_STORY_PROGRESS,
@@ -48,13 +49,18 @@ function santa() {
   return npc;
 }
 
-function talk(player: Player, state: S, open = false) {
+function prepareDialogue(state: S) {
   const npc = santa();
   if (!npc) return;
-  if (state === S.OPENING) npc.teleport(home, { rotation: { x: 0, y: 0 } });
+  // 工場の帰りの暖炉はまだ閉じているため、説明中は同じサンタを到着地点のそばに置く。
+  if (state === S.MISSION2_INTRO) {
+    const { x, y, z } = fireplaces.mission1.destination;
+    npc.teleport({ x, y, z: z - 2 }, { rotation: { x: 0, y: 0 } });
+  } else if (state === S.OPENING || state === S.MISSION_2 || state === S.MISSION3_INTRO) {
+    npc.teleport(home, { rotation: { x: 0, y: 0 } });
+  }
   const scene = state.toLowerCase().replace("mission_", "mission");
   NpcManager.changeDialogue(npc, scene);
-  if (open) NpcManager.openDialogue(player, npc, scene);
 }
 
 export function guide(player: Player, data: StoryProgress) {
@@ -65,10 +71,9 @@ export function guide(player: Player, data: StoryProgress) {
   }
   if (data.state === S.MISSION1_CLEARED) hint = "だんろに はいって こうじょうへ いこう！";
   if (data.state === S.MISSION2_CLEARED) hint = "だんろから いえに もどろう！";
-  if (intros.includes(data.state)) hint = "せつめいを もういちど きくには ミッションの ボタンを おそう！";
   if (data.state === S.ENDING) hint = "";
   setActionBar(player, hint);
-  talk(player, data.state);
+  prepareDialogue(data.state);
 }
 
 function advance(player: Player, data: StoryProgress, state: S) {
@@ -81,10 +86,6 @@ function advance(player: Player, data: StoryProgress, state: S) {
     if (npc) void entityWalk(npc.dimension, npc.typeId, npc.location, target, npc.nameTag).catch(console.warn);
   }
   if (state === S.ENDING) broadcastTitle("§6メリークリスマス！", "クリアおめでとう！");
-  if (intros.includes(state))
-    system.runTimeout(() => {
-      if (player.isValid && load(player).state === state) talk(player, state, true);
-    }, 10);
 }
 
 export function arrived(player: Player, data: StoryProgress, id: MissionId) {
@@ -94,15 +95,16 @@ export function arrived(player: Player, data: StoryProgress, id: MissionId) {
 
 export function canStart(player: Player, data: StoryProgress, id: MissionId) {
   const i = ids.indexOf(id);
+  if (isMissionCleared(data.missions[id])) return true;
   if (!ids.slice(0, i).every((key) => isMissionCleared(data.missions[key]))) {
     player.sendMessage("まえの ミッションの レベル1を クリアしよう！");
     return false;
   }
-  if (data.state === intros[i]) {
-    talk(player, data.state, true);
+  if (data.state === S.OPENING || data.state === intros[i]) {
+    player.sendMessage("§eまずは サンタクロースに はなしかけよう！");
     return false;
   }
-  if (data.state === playing[i] || isMissionCleared(data.missions[id])) return true;
+  if (data.state === playing[i]) return true;
   guide(player, data);
   return false;
 }
@@ -127,7 +129,7 @@ export function startStory(busy: () => boolean) {
     // 旧版の進行状態を Lv1 の記録と照合する。
     const missing = ids.findIndex((id) => !isMissionCleared(data.missions[id]));
     const order = Object.values(S);
-    if (missing >= 0 && order.indexOf(data.state) > order.indexOf(playing[missing])) data.state = playing[missing];
+    if (missing >= 0 && order.indexOf(data.state) > order.indexOf(playing[missing])) data.state = intros[missing];
     const current = playing.indexOf(data.state);
     if (current >= 0 && isMissionCleared(data.missions[ids[current]])) {
       data.state = [S.MISSION1_CLEARED, S.MISSION2_CLEARED, S.MISSION3_CLEARED][current];
