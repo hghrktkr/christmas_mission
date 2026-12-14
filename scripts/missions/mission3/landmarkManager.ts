@@ -52,6 +52,7 @@ export class LandmarkManager {
         };
       } catch (error) {
         systemMessage(`[LandmarkManager spawnLandmarks] error: ${error}`);
+        throw error;
       }
     }
 

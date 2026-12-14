@@ -12,17 +12,6 @@
       "geometry": {
         "default": "geometry.santa_claus"
       },
-      "animations": {
-        "look_at_target": "animation.common.look_at_target",
-        "move_controller": "controller.animation.santa_claus.move",
-        "attack_controller": "controller.animation.santa_claus.attack",
-        "move": "animation.santa_claus.move",
-        "attack": "animation.santa_claus.attack",
-        "spawn": "animation.santa_claus.spawning"
-      },
-      "scripts": {
-        "animate": ["move_controller"]
-      },
       "render_controllers": ["controller.render.default"]
     }
   }

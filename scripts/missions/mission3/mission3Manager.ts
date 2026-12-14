@@ -13,7 +13,7 @@ import { broadcastTitle, setActionBar, systemMessage } from "../../utils/message
 import { GiftManager } from "./giftManager";
 import { HintGenerator, Mission3Question } from "./hintGenerator";
 import { LandmarkManager } from "./landmarkManager";
-import { ActionFormData } from "@minecraft/server-ui";
+import { ActionFormData, uiManager } from "@minecraft/server-ui";
 
 type ScoreData = {
   total: number;
@@ -44,6 +44,9 @@ export class Mission3Manager {
   // 開けた数
   private openCount: number = 0;
 
+  private hintOpen = false;
+  private failure?: Error;
+  private wake?: () => void;
   private isRunning: boolean = false;
   private isCleared: boolean = false;
   private startTime: number = 0;
@@ -52,9 +55,12 @@ export class Mission3Manager {
   private itemUseHandler?: (ev: ItemUseAfterEvent) => void;
 
   // プレゼントインタラクト検知ハンドラ
-  private onInteractHandlear?: (ev: PlayerInteractWithEntityAfterEvent) => void;
+  private onInteractHandler?: (ev: PlayerInteractWithEntityAfterEvent) => void;
 
-  constructor(lv: GameLevel) {
+  constructor(
+    lv: GameLevel,
+    private readonly onClear?: () => void
+  ) {
     this.lv = lv;
 
     this.giftManager = new GiftManager();
@@ -63,7 +69,16 @@ export class Mission3Manager {
   }
 
   public async runGame(player: Player): Promise<void> {
-    if (this.isRunning) return;
+    try {
+      await this.play(player);
+    } finally {
+      this.isRunning = false;
+      setActionBar(player, "");
+      this.reset(player);
+    }
+  }
+
+  private async play(player: Player): Promise<void> {
     systemMessage(`[Mission3Manager runGame] ゲーム開始`);
 
     // 前回の状態をリセット
@@ -87,9 +102,8 @@ export class Mission3Manager {
     };
 
     // 問題生成
-    while (!this.question) {
-      this.question = this.hintGenerator.generate(this.lv, hintContext);
-    }
+    this.question = this.hintGenerator.generate(this.lv, hintContext);
+    if (!this.question) throw new Error("Mission3: 問題を生成できませんでした");
     // 正解をセット
     this.question.correctGiftIds.forEach((id) => this.correctGiftIds.add(id));
 
@@ -107,11 +121,16 @@ export class Mission3Manager {
     // アイテム付与
     const hintItem = new ItemStack("edu:hint", 1);
     hintItem.lockMode = ItemLockMode.inventory;
-    player.addItem(hintItem);
+    const inventory = player.getComponent("minecraft:inventory")?.container;
+    if (!inventory || inventory.addItem(hintItem)) throw new Error("ヒントを入れるあきがありません");
 
     this.startTime = Date.now();
 
+    const finished = new Promise<void>((resolve) => {
+      this.wake = resolve;
+    });
     while (this.isRunning) {
+      if (!player.isValid) return;
       const elapsed = this.getElapsedTime();
       const timeLimit = mission3Config.rules[this.lv].timeLimitSeconds;
 
@@ -129,11 +148,13 @@ export class Mission3Manager {
       }
 
       systemMessage(`remaining: ${remaining}`);
-      await system.waitTicks(20);
+      await Promise.race([system.waitTicks(20), finished]);
     }
-
-    // 時間になってもゲームクリアしていなければ終了処理
-    if (!this.isCleared) await this.endGame(player);
+    if (this.failure) throw this.failure;
+    if (player.isValid) {
+      if (this.isCleared) this.onClear?.();
+      await this.endGame(player);
+    }
   }
 
   private getElapsedTime(): number {
@@ -158,10 +179,11 @@ export class Mission3Manager {
   /** アイテム使用イベントの購読開始 */
   private startListeningOnUse(): void {
     this.itemUseHandler = (ev: ItemUseAfterEvent) => {
-      if (ev.itemStack.typeId === "edu:hint") {
+      if (this.isRunning && !this.hintOpen && ev.source.isValid && ev.itemStack.typeId === "edu:hint") {
+        this.hintOpen = true;
         // 誤操作防止のためにインタラクトをいったん禁止
         this.stopListeningOnInteract();
-        void this.showHint(ev.source);
+        void this.showHint(ev.source).catch((error) => this.abort(error));
       }
     };
 
@@ -176,9 +198,10 @@ export class Mission3Manager {
   }
 
   private startListeningOnInteract(): void {
-    this.onInteractHandlear = async (ev: PlayerInteractWithEntityAfterEvent) => {
+    this.onInteractHandler = async (ev: PlayerInteractWithEntityAfterEvent) => {
       systemMessage("[Mission3Manager startListeningOnInteract] エンティティをインタラクト");
 
+      if (!this.isRunning || !ev.player.isValid || !ev.target.isValid) return;
       if (ev.target.typeId === "edu:gift_box") {
         systemMessage("[Mission3Manager startListeningOnInteract] gift_boxをインタラクト");
         const gift = this.giftManager.getGiftByEntity(ev.target);
@@ -196,22 +219,32 @@ export class Mission3Manager {
         this.openingGiftIds.add(gift.id);
 
         try {
-          await this.giftManager.playOpenAnimation(ev.player, gift.id);
-          await this.check(ev.player, gift);
+          const { player, target } = ev;
+          await this.giftManager.playOpenAnimation(player, gift.id);
+          if (!this.isRunning || !player.isValid) return;
+          if (this.getElapsedTime() >= mission3Config.rules[this.lv].timeLimitSeconds) {
+            this.isRunning = false;
+            this.wake?.();
+            return;
+          }
+          if (!target.isValid) throw new Error("Gift disappeared during animation");
+          await this.check(player, gift);
+          if (target.isValid) target.remove();
+        } catch (error) {
+          this.abort(error);
         } finally {
-          this.giftManager.removeGiftEntity(gift.id);
           this.openingGiftIds.delete(gift.id);
         }
       }
     };
 
-    world.afterEvents.playerInteractWithEntity.subscribe(this.onInteractHandlear);
+    world.afterEvents.playerInteractWithEntity.subscribe(this.onInteractHandler);
   }
 
   private stopListeningOnInteract(): void {
-    if (!this.onInteractHandlear) return;
-    world.afterEvents.playerInteractWithEntity.unsubscribe(this.onInteractHandlear);
-    this.onInteractHandlear = undefined;
+    if (!this.onInteractHandler) return;
+    world.afterEvents.playerInteractWithEntity.unsubscribe(this.onInteractHandler);
+    this.onInteractHandler = undefined;
   }
 
   /** 判定 */
@@ -230,9 +263,9 @@ export class Mission3Manager {
 
       // 全問正解ならクリア
       if (this.foundGiftIds.size === this.correctGiftIds.size) {
-        await system.waitTicks(20);
-
-        await this.clearMission(player);
+        this.isCleared = true;
+        this.isRunning = false;
+        this.wake?.();
       }
     } else {
       broadcastTitle("§cざんねん・・・");
@@ -241,39 +274,41 @@ export class Mission3Manager {
     }
   }
 
-  private async clearMission(player: Player): Promise<void> {
-    this.isCleared = true;
+  private abort(error: unknown): void {
+    if (!this.isRunning) return;
+    this.failure = new Error(String(error));
     this.isRunning = false;
-    this.stopListeningOnInteract();
-    this.stopListeningOnUse();
-    this.removeItem(player);
-
-    broadcastTitle("§aゲームクリア！！");
-    player.playSound("edu.clear");
-    player.spawnParticle("edu:santa", player.location);
-    await system.waitTicks(60);
-    await this.showResult(player);
-    setActionBar(player, "");
-    this.reset(player);
+    this.wake?.();
   }
 
   private async endGame(player: Player): Promise<void> {
-    this.isRunning = false;
     this.stopListeningOnInteract();
     this.stopListeningOnUse();
+    if (this.hintOpen) uiManager.closeAllForms(player);
     this.removeItem(player);
 
-    broadcastTitle("§c§lゲームオーバー・・・");
-    player.playSound("edu.game_over");
+    if (this.isCleared) {
+      await system.waitTicks(20);
+      if (!player.isValid) return;
+      broadcastTitle("§aゲームクリア！！");
+      player.playSound("edu.clear");
+      player.spawnParticle("edu:santa", player.location);
+    } else {
+      broadcastTitle("§c§lゲームオーバー・・・");
+      player.playSound("edu.game_over");
+    }
     await system.waitTicks(60);
-    await this.showResult(player);
-    setActionBar(player, "");
-    this.reset(player);
+    if (player.isValid) await this.showResult(player);
   }
 
   private removeItem(player: Player): void {
     // 持っているアイテムを削除
-    player.runCommand("clear @s edu:hint");
+    if (!player.isValid) return;
+    const inventory = player.getComponent("minecraft:inventory")?.container;
+    if (!inventory) return;
+    for (let slot = 0; slot < inventory.size; slot++) {
+      if (inventory.getItem(slot)?.typeId === "edu:hint") inventory.setItem(slot);
+    }
   }
 
   /** ヒント表示（アイテム使用時用） */
@@ -310,7 +345,8 @@ export class Mission3Manager {
     try {
       await form.show(player);
     } finally {
-      if (this.isRunning) {
+      this.hintOpen = false;
+      if (this.isRunning && player.isValid) {
         this.startListeningOnInteract();
       }
     }
@@ -377,13 +413,21 @@ export class Mission3Manager {
     this.stopListeningOnUse();
     this.stopListeningOnInteract();
 
-    this.giftManager.removeGifts();
-    this.landmarkManager.removeLandmarks();
+    try {
+      this.giftManager.removeGifts();
+    } finally {
+      try {
+        this.landmarkManager.removeLandmarks();
+      } finally {
+        this.removeItem(player);
+      }
+    }
+    this.failure = undefined;
+    this.wake = undefined;
     this.openCount = 0;
     this.startTime = 0;
     this.isRunning = false;
     this.isCleared = false;
-    this.removeItem(player);
 
     this.question = undefined;
     this.correctGiftIds.clear();

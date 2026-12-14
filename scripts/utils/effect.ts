@@ -5,7 +5,8 @@ export function showHintEffect(player: Player, entity: Entity, durationTicks: nu
   let tick = 0;
 
   const intervalId = system.runInterval(() => {
-    tick++;
+    if (!entity.isValid || !player.isValid || ++tick >= durationTicks) system.clearRun(intervalId);
+    if (!entity.isValid || !player.isValid) return;
 
     const pos = entity.location;
 
@@ -18,10 +19,6 @@ export function showHintEffect(player: Player, entity: Entity, durationTicks: nu
         y: pos.y + 0.2,
         z: pos.z + Math.sin(rad) * 0.2,
       });
-    }
-
-    if (tick >= durationTicks) {
-      system.clearRun(intervalId);
     }
   }, 1);
 }

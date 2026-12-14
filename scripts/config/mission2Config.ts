@@ -43,27 +43,27 @@ export const Mission2Config = {
 
   // プレゼントを提示する位置
   presentationPosition: {
-    x: 10.5,
-    y: 4.5,
-    z: 28.5,
+    x: -785,
+    y: 35.5,
+    z: 746.5,
   } satisfies Vector3,
 
   // プレゼントの搬送開始位置
   craneStartPosition: {
-    x: 10.5,
-    y: 6,
-    z: 28.5,
+    x: -785,
+    y: 37,
+    z: 746.5,
   } satisfies Vector3,
 
   // 仕分け先の位置
   destinations: {
     true: {
-      button: { x: 3, y: 0, z: 20 },
-      drop: { x: 18, y: 4.5, z: 28.5 },
+      button: { x: -786, y: 33, z: 753 },
+      drop: { x: -793, y: 35.5, z: 746.5 },
     },
     false: {
-      button: { x: 1, y: 0, z: 20 },
-      drop: { x: 2, y: 4.5, z: 28.5 },
+      button: { x: -785, y: 33, z: 753 },
+      drop: { x: -777, y: 35.5, z: 746.5 },
     },
   } satisfies Record<SortingDestination, { button: Vector3; drop: Vector3 }>,
 

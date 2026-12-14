@@ -4,7 +4,7 @@ import { MinecraftEntityTypes } from "@minecraft/vanilla-data";
 
 /** EntityがPlayerであるかどうかを確認する */
 export function getPlayerFromEntity(entity: Entity | undefined, eventName: string): Player | undefined {
-  if (entity === undefined) {
+  if (!entity?.isValid) {
     systemMessage(`[${eventName}] Playerが存在しません`);
     return undefined;
   }
