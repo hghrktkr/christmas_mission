@@ -1,3 +1,4 @@
+import { playBgm } from "../../utils/music";
 import { isStopping } from "../../managers/recovery";
 import { removeHint } from "./hintItem";
 import {
@@ -114,6 +115,7 @@ export class Mission3Manager {
     // this.showQuestion();
 
     broadcastTitle("§6ゲームスタート！", "ヒントにあうプレゼントをぜんぶみつけよう！");
+    playBgm(player, "edu.mission3_bgm");
     player.playSound("edu.gong_start");
     this.startListeningOnUse();
     this.startListeningOnInteract();
@@ -287,6 +289,7 @@ export class Mission3Manager {
   }
 
   private async endGame(player: Player): Promise<void> {
+    player.stopMusic();
     this.stopListeningOnInteract();
     this.stopListeningOnUse();
     if (this.hintOpen) uiManager.closeAllForms(player);

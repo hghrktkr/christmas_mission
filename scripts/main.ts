@@ -1,3 +1,4 @@
+import { playBgm } from "./utils/music";
 import { isPresenting } from "./managers/storyEffectManager";
 import { startStory, isRecovering } from "./managers/storyManager";
 import { Player, system, world } from "@minecraft/server";
@@ -72,5 +73,6 @@ world.afterEvents.itemUse.subscribe(async ({ source, itemStack }) => {
     if (source.isValid) source.sendMessage("ゲームを ちゅうししたよ。もういちど やってみてね。");
   } finally {
     active = false;
+    if (!isRecovering()) playBgm(source, "edu.main_bgm");
   }
 });

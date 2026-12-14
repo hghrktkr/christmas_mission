@@ -1,3 +1,4 @@
+import { playBgm } from "../utils/music";
 import { playRoute } from "./storyEffectManager";
 import { syncTree } from "./treeManager";
 import { ACTIVITY, setCheckpoint, restoreStage, isStopping } from "./recovery";
@@ -53,7 +54,12 @@ export async function chooseMission(player: Player, id: MissionId): Promise<void
   try {
     setCheckpoint(player, [StoryState.MISSION_1, StoryState.MISSION_2, StoryState.MISSION_3][ids.indexOf(id)]);
     setActionBar(player, "");
-    await new Manager(lv, onClear).runGame(player);
+    try {
+      await new Manager(lv, onClear).runGame(player);
+    } finally {
+      // リザルトが閉じたら、ツリーやサンタの演出に入る前に通常曲へ戻す。
+      if (!isStopping()) playBgm(player, "edu.main_bgm");
+    }
     if (firstClear && player.isValid && !isStopping()) {
       if (id === "mission3") {
         player.sendMessage({ translate: "message.story.mission3_cleared" });

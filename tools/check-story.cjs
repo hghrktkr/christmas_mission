@@ -62,6 +62,7 @@ const dim = {
     return npc;
   },
 };
+const music = [];
 const p = Object.assign(new Player(), {
   id: "one",
   isValid: true,
@@ -76,7 +77,13 @@ const p = Object.assign(new Player(), {
     setPermissionCategory: (k, v) => controls.set(k, v),
   },
   camera: { clear() {}, setCamera: (name, options) => shots.push(options) },
-  stopMusic() {},
+  playMusic(track, options) {
+    assert.equal(options.loop, true);
+    music.push(track);
+  },
+  stopMusic() {
+    music.push("stop");
+  },
   sendMessage() {},
   onScreenDisplay: { setActionBar() {}, setTitle: (t) => titles.push(t.translate) },
   teleport(pos) {
@@ -162,6 +169,30 @@ function compile(file) {
           }
         },
       };
+    if (key === "../missions/mission3/mission3Manager") return compile(path.resolve(path.dirname(file), key));
+    if (key === "./giftManager")
+      return {
+        GiftManager: class {
+          removeGifts() {}
+          spawnGifts() {
+            return [];
+          }
+        },
+      };
+    if (key === "./landmarkManager")
+      return {
+        LandmarkManager: class {
+          removeLandmarks() {}
+        },
+      };
+    if (key === "./hintGenerator")
+      return {
+        HintGenerator: class {
+          generate() {
+            return { correctGiftIds: [0] };
+          }
+        },
+      };
     if (key.endsWith("Manager") && key.startsWith("../missions/")) {
       const name = key.split("/").pop();
       return {
@@ -175,7 +206,7 @@ function compile(file) {
         },
       };
     }
-    if (key.endsWith("/utils/message")) return { broadcastTitle() {}, setActionBar() {} };
+    if (key.endsWith("/utils/message")) return { broadcastTitle() {}, setActionBar() {}, systemMessage() {} };
     return compile(path.resolve(path.dirname(file), key));
   });
   return out;
@@ -192,6 +223,7 @@ story.startStory(
 );
 spawn({ player: p, initialSpawn: true });
 assert.equal(scene, "opening");
+assert.deepEqual(music, ["stop", "edu.main_bgm"]);
 assert.deepEqual(trees, ["edu:none"]);
 const rules = api.world.gameRules,
   settings = moduleAt("managers/worldSettings");
@@ -244,6 +276,7 @@ async function checkRoutes() {
   send("ready_1", npc);
   assert(story.canStart(p, story.load(p), "mission1"));
   assert.equal(checkpoint.x, -811);
+  assert.equal(music.length, 2);
   p.playerPermissionLevel = 1;
   send("mission2 confirm");
   assert.equal(state(), "MISSION_1");
@@ -358,6 +391,7 @@ async function checkRoutes() {
   send("ready_1", npc);
   await chooseMission(p, "mission1");
   assert.equal(scene, "mission1_cleared");
+  assert.equal(music.at(-1), "edu.main_bgm");
   assert.deepEqual(npc.pos, { x: -791, y: 31, z: 754 });
   const afterClear = shots.length;
   await chooseMission(p, "mission1");
@@ -368,10 +402,27 @@ async function checkRoutes() {
   assert.deepEqual(npc.pos, { x: -791, y: 34, z: 754 });
   await chooseMission(p, "mission2");
   assert.equal(scene, "mission2_cleared");
+  assert.equal(music.at(-1), "edu.main_bgm");
   assert.deepEqual(npc.pos, { x: -815, y: 80, z: 762 });
   story.arrived(p, story.load(p), "mission2");
   assert.equal(scene, "mission3_intro");
   assert(titles.includes("title.story.mission2_arrival") && titles.includes("title.story.return"));
+  // Mission3 の制限時間を模擬的に終了させ、リザルトを閉じる前後の再生順を確認する。
+  send("ready_3", npc);
+  const { Mission3Manager } = moduleAt("missions/mission3/mission3Manager");
+  const events = { subscribe() {}, unsubscribe() {} };
+  api.world.afterEvents.itemUse = events;
+  api.world.afterEvents.playerInteractWithEntity = events;
+  api.ItemStack = class {};
+  api.ItemLockMode = { inventory: 1 };
+  p.playSound = () => {};
+  const inventoryComponent = p.getComponent();
+  inventoryComponent.container.addItem = () => undefined;
+  p.getComponent = () => inventoryComponent;
+  Mission3Manager.prototype.getElapsedTime = () => 99999;
+  Mission3Manager.prototype.showResult = async () => music.push("result");
+  await chooseMission(p, "mission3");
+  assert.deepEqual(music.slice(-4), ["edu.mission3_bgm", "stop", "result", "edu.main_bgm"]);
   let index = 0;
   for (const route of Object.values(paths))
     for (const { x, y, z } of route) {

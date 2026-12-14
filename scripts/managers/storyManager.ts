@@ -1,3 +1,4 @@
+import { playBgm } from "../utils/music";
 import { isPresenting, playRoute, storyTitle } from "./storyEffectManager";
 import { syncTree } from "./treeManager";
 import { applySettings, watchSettings } from "./worldSettings";
@@ -177,6 +178,7 @@ function restore(player: Player, forceMove: boolean, showTitle: boolean) {
       syncTree(data, forceMove || showTitle);
       player.setDynamicProperty(ACTIVITY, undefined);
       recovering = false;
+      playBgm(player, "edu.main_bgm");
       if (showTitle && (forceMove || data.state === S.OPENING)) title(data.state);
       if (activity !== undefined) player.sendMessage({ translate: "message.story.mission_restored" });
       guide(player, data);
