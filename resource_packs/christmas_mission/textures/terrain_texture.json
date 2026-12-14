@@ -10,6 +10,9 @@
     "christmas_tree_yellow": {
       "textures": "textures/blocks/christmas_tree_yellow"
     },
+    "snowman": {
+      "textures": "textures/entity/snowman"
+    },
     "snowman_blink": {
       "textures": "textures/blocks/snowman_blink"
     },

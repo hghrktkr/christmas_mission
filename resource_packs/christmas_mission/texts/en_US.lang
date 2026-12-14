@@ -1,3 +1,25 @@
-entity.myname:edu:gift_box.name=edu:gift_box
-entity.edu:crane.name=crane
-item.edu:hint=hint
+tile.edu:christmas_tree_red.name=Red Christmas Tree
+tile.edu:christmas_tree_yellow.name=Yellow Christmas Tree
+tile.edu:number_0.name=Number 0
+tile.edu:number_1.name=Number 1
+tile.edu:number_2.name=Number 2
+tile.edu:number_3.name=Number 3
+tile.edu:number_4.name=Number 4
+tile.edu:number_5.name=Number 5
+tile.edu:number_6.name=Number 6
+tile.edu:number_7.name=Number 7
+tile.edu:number_8.name=Number 8
+tile.edu:number_9.name=Number 9
+tile.edu:snowman.name=Snowman
+tile.edu:snowman_blink.name=Blinking Snowman
+tile.edu:stuffed_bear.name=Teddy Bear
+tile.edu:stuffed_bear_blink.name=Blinking Teddy Bear
+
+entity.edu:christmas_tree_red.name=Red Christmas Tree
+entity.edu:crane.name=Crane
+entity.edu:gift_box.name=Gift Box
+entity.edu:santa_claus_red.name=Santa Claus in Red
+entity.edu:snowman.name=Snowman
+entity.edu:stuffed_bear.name=Teddy Bear
+
+item.edu:hint=Hint

@@ -1,0 +1,25 @@
+tile.edu:christmas_tree_red.name=赤いクリスマスツリー
+tile.edu:christmas_tree_yellow.name=黄色いクリスマスツリー
+tile.edu:number_0.name=数字 0
+tile.edu:number_1.name=数字 1
+tile.edu:number_2.name=数字 2
+tile.edu:number_3.name=数字 3
+tile.edu:number_4.name=数字 4
+tile.edu:number_5.name=数字 5
+tile.edu:number_6.name=数字 6
+tile.edu:number_7.name=数字 7
+tile.edu:number_8.name=数字 8
+tile.edu:number_9.name=数字 9
+tile.edu:snowman.name=雪だるま
+tile.edu:snowman_blink.name=点滅する雪だるま
+tile.edu:stuffed_bear.name=くまのぬいぐるみ
+tile.edu:stuffed_bear_blink.name=点滅するくまのぬいぐるみ
+
+entity.edu:christmas_tree_red.name=赤いクリスマスツリー
+entity.edu:crane.name=クレーン
+entity.edu:gift_box.name=プレゼント箱
+entity.edu:santa_claus_red.name=赤い服のサンタクロース
+entity.edu:snowman.name=雪だるま
+entity.edu:stuffed_bear.name=くまのぬいぐるみ
+
+item.edu:hint=ヒント
