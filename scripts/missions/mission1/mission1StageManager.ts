@@ -137,11 +137,11 @@ export class Mission1StageManager {
 
   /** 初期化 */
   private initialize(player: Player): void {
-    const { spawnPointRoom, spawnPointStage, stageOrigin } = this.getData();
+    const { spawnPointRoom, spawnPointStage, stageOrigin, stageOffset } = this.getData();
     if (this.lv === "lv1") {
       // 開始マスから対角のマスまで、足元の高さ1層だけを挑戦ごとに一度処理する。
-      const corner = { x: stageOrigin.x, y: spawnPointStage.y, z: stageOrigin.z };
-      player.dimension.fillBlocks(new BlockVolume(corner, spawnPointStage), MinecraftBlockTypes.Air, {
+      const corner = { x: stageOrigin.x + stageOffset.x, y: spawnPointStage.y, z: stageOrigin.z + stageOffset.z };
+      player.dimension.fillBlocks(new BlockVolume(spawnPointStage, corner), MinecraftBlockTypes.Air, {
         blockFilter: { includeTypes: carpetTypes },
       });
     }
@@ -275,7 +275,7 @@ export class Mission1StageManager {
       player.setRotation(randomRot);
     } else {
       await fadeTp(player, spawnPointStage, 3, 3);
-      player.setRotation({ x: 0, y: 180 });
+      player.setRotation({ x: 0, y: 0 });
     }
   }
 

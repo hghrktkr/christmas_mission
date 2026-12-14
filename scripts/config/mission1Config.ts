@@ -39,10 +39,10 @@ const stageStart = { x: -804, y: 71, z: 758 };
 export const mission1Config: Record<GameLevel, Mission1Data> = {
   lv1: {
     spawnPointRoom: roomSpawn,
-    spawnPointStage: stageStart,
+    spawnPointStage: { x: -813, y: 71, z: 749 },
 
-    // 開始マスから X・Z ともに -1 ～ -9 が出題範囲。原点は床の最小座標。
-    stageOrigin: { x: -813, y: 70, z: 749 },
+    // 開始マスから X・Z ともに +1 ～ +9 が出題範囲。原点は床の最小座標。
+    stageOrigin: { x: -812, y: 70, z: 750 },
     stageOffset: { x: 8, y: 0, z: 8 }, // size = origin + offset
 
     rule: {

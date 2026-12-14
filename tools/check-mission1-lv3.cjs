@@ -84,9 +84,9 @@ const { Mission1StageManager } = load("missions/mission1/mission1StageManager", 
     fadeTp: async (p, start) => {
       rounds++;
       if (game.lv === "lv1") {
-        assert.deepEqual(start, { x: -804, y: 71, z: 758 });
+        assert.deepEqual(start, { x: -813, y: 71, z: 749 });
         const { x, y, z } = game.correctPos;
-        assert(y === 71 && x >= -813 && x <= -805 && z >= 749 && z <= 757);
+        assert(y === 71 && x >= -812 && x <= -804 && z >= 750 && z <= 758);
         assert(game.makeCorrectPosText().includes("(~" + (x - start.x) + ", ~" + (z - start.z) + ")"));
         p.location = game.correctPos;
         return;
