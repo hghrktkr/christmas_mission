@@ -2,6 +2,8 @@ import {
   EntityDamageCause,
   EntityHurtAfterEvent,
   InputPermissionCategory,
+  LocationInUnloadedChunkError,
+  LocationOutOfWorldBoundariesError,
   Player,
   system,
   Vector2,
@@ -19,6 +21,7 @@ import { MinecraftBlockTypes } from "@minecraft/vanilla-data";
 export class Mission1StageManager {
   private readonly lv: GameLevel;
   private correctPos?: Vector3;
+  private validPositions?: Vector3[];
   private survivals?: number;
   private deaths?: number;
 
@@ -26,12 +29,28 @@ export class Mission1StageManager {
     this.lv = lv;
   }
 
+  /** 進行と復活地点を変更する前に、今回の挑戦で使える床を確定する。 */
+  public prepare(player: Player): boolean {
+    if (this.lv !== "lv3") return true;
+    this.validPositions = undefined;
+    const positions = this.scanFloors(player);
+    if (new Set(positions.map((p) => p.y)).size < 2) {
+      player.sendMessage("ちがう たかさの ゆかが みつからないよ。せんせいに しらせてね。");
+      systemMessage("[Mission1 Lv3] 有効な床が2層未満です。床の種類・高さ・読み込み範囲を確認してください。");
+      return false;
+    }
+    this.validPositions = positions;
+    return true;
+  }
+
   /** ゲーム全体の処理 */
   public async runGame(player: Player): Promise<boolean> {
+    if (!this.validPositions && !this.prepare(player)) return false;
     const movement = player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
     try {
       return await this.play(player);
     } finally {
+      this.validPositions = undefined;
       if (player.isValid) {
         player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, movement);
         player.stopMusic();
@@ -106,6 +125,39 @@ export class Mission1StageManager {
 
     // スポーンポイント更新
     player.setSpawnPoint(dLoc);
+  }
+
+  /** 固定ステージを開始時に一度だけ調べる。階段や頭上の狭い場所を除く。 */
+  private scanFloors(player: Player): Vector3[] {
+    const { stageOrigin, stageOffset, floorScan } = this.getData();
+    if (!floorScan) throw new Error("Mission1 Lv3: floorScan is missing");
+    const dim = player.dimension;
+    const { min, max } = dim.heightRange;
+    const positions: Vector3[] = [];
+    const getBlock = (pos: Vector3) => {
+      try {
+        return dim.getBlock(pos);
+      } catch (error) {
+        if (error instanceof LocationInUnloadedChunkError || error instanceof LocationOutOfWorldBoundariesError)
+          return undefined;
+        throw error;
+      }
+    };
+    for (const dy of floorScan.offsets) {
+      const y = stageOrigin.y + dy;
+      if (y < min || y + 2 > max) continue;
+      for (let x = stageOrigin.x; x <= stageOrigin.x + stageOffset.x; x++) {
+        for (let z = stageOrigin.z; z <= stageOrigin.z + stageOffset.z; z++) {
+          const floor = getBlock({ x, y, z });
+          if (!floor || !floorScan.blockIds.includes(floor.typeId)) continue;
+          const feet = { x, y: y + 1, z };
+          if (getBlock(feet)?.isAir && getBlock({ x, y: y + 2, z })?.isAir) {
+            positions.push(feet);
+          }
+        }
+      }
+    }
+    return positions;
   }
 
   /** 正解となる座標を選択する */
@@ -209,10 +261,17 @@ export class Mission1StageManager {
   private async runRound(player: Player): Promise<boolean> {
     const { rule } = this.getData();
 
-    this.chooseRandomLoc();
-
-    // スタート地点へ移動
-    await this.setStartPosition(player);
+    if (this.validPositions) {
+      // 開始前に2層以上あることを確認済み。着地点はブロック中央に寄せる。
+      const start = this.validPositions[Math.floor(Math.random() * this.validPositions.length)];
+      const targets = this.validPositions.filter((p) => p.y !== start.y);
+      this.correctPos = targets[Math.floor(Math.random() * targets.length)];
+      await fadeTp(player, { x: start.x + 0.5, y: start.y, z: start.z + 0.5 }, 3, 3);
+      if (rule.randomRotate) player.setRotation({ x: 0, y: Math.floor(Math.random() * 360) });
+    } else {
+      this.chooseRandomLoc();
+      await this.setStartPosition(player);
+    }
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
 
     // タイトル作成
@@ -265,7 +324,7 @@ export class Mission1StageManager {
       y: stageOrigin.y + 1,
       z: stageOrigin.z + stageOffset.z / 2,
     };
-    player.teleport(tpPos);
+    if (this.lv !== "lv3") player.teleport(tpPos);
 
     // タイトル表示
     broadcastTitle("§c§lゲームオーバー・・・");
@@ -274,6 +333,13 @@ export class Mission1StageManager {
 
     await system.waitTicks(40);
     if (!player.isValid) throw new Error("Player left");
+
+    // 立体ステージでは床や階段を置換しない。
+    if (this.lv === "lv3") {
+      player.playMusic("edu.alert");
+      await this.playExplosionEffect(player);
+      return;
+    }
 
     const effects = [
       () => this.playLavaEffect(player),

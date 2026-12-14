@@ -1,6 +1,7 @@
 import { InputPermissionCategory, Player, system, world } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { MinecraftItemTypes } from "@minecraft/vanilla-data";
+import { isTestMode } from "./config/testMode";
 import { GameLevel } from "./config/gameConfig";
 import { MissionId } from "./config/storyConfig";
 import { santaType } from "./config/storyPhaseConfig";
@@ -77,13 +78,16 @@ async function launch(player: Player, mission: MissionId, requested?: GameLevel)
       if (response.canceled || response.selection === undefined) return;
       level = levels[response.selection];
     }
-    if (!level || !player.isValid || ui !== phase || !StoryManager.startMission(player, mission)) return;
+    if (!level || !player.isValid || ui !== phase) return;
+    const Manager = managers[mission];
+    const game = new Manager(level);
+    if (game instanceof Mission1StageManager && !game.prepare(player)) return;
+    if (!StoryManager.startMission(player, mission)) return;
     started = true;
     ui.pause();
     ui.applyPhase("refresh");
     player.setDynamicProperty(runningKey, mission);
-    const Manager = managers[mission];
-    const cleared = await new Manager(level).runGame(player);
+    const cleared = await game.runGame(player);
     if (!player.isValid || ui !== phase) return;
     player.setDynamicProperty(runningKey, undefined);
     if (cleared && StoryManager.recordMissionClear(player, mission, level)) ui.applyPhase("enter");
@@ -98,7 +102,10 @@ async function launch(player: Player, mission: MissionId, requested?: GameLevel)
 
 world.afterEvents.itemUse.subscribe(({ source, itemStack }) => {
   const type = itemStack.typeId;
-  if (type === MinecraftItemTypes.Stick) void launch(source, "mission1");
+  if (type === MinecraftItemTypes.Stick && source.isValid) {
+    const level = isTestMode ? (source.isSneaking ? "lv3" : "lv1") : undefined;
+    void launch(source, "mission1", level);
+  }
   if (type === MinecraftItemTypes.EndRod) void launch(source, "mission2");
   if (type === MinecraftItemTypes.BreezeRod) void launch(source, "mission3");
 });

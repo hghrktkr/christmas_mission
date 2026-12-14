@@ -88,7 +88,16 @@ const system = {
     events.tick = fn;
   },
 };
+let selected,
+  ready = true,
+  testMode = false;
 class Game {
+  constructor(level) {
+    selected = level;
+  }
+  prepare() {
+    return ready;
+  }
   static recover() {
     recovered++;
   }
@@ -115,6 +124,12 @@ class Form {
 }
 const cache = new Map();
 function load(file) {
+  if (path.basename(file) === "testMode")
+    return {
+      get isTestMode() {
+        return testMode;
+      },
+    };
   if (file === "@minecraft/server") return { world, system, Player };
   if (file === "@minecraft/server-ui") return { ActionFormData: Form };
   if (file === "@minecraft/vanilla-data") return { MinecraftItemTypes: { Stick: "stick" } };
@@ -164,6 +179,19 @@ async function test() {
   await flush();
   assert.equal(state(), "MISSION1_INTRO");
   assert.equal(games, 0);
+  testMode = true;
+  ready = false;
+  player.isSneaking = true;
+  const stick = () => events.item({ source: player, itemStack: { typeId: "stick" } });
+  stick();
+  assert.equal(selected, "lv3");
+  assert.equal(state(), "MISSION1_INTRO");
+  assert.equal(games, 0);
+  player.isSneaking = false;
+  stick();
+  assert.equal(selected, "lv1");
+  ready = true;
+  testMode = false;
   for (let id = 1; id <= 3; id++) {
     assert.equal(state(), "MISSION" + id + "_INTRO");
     success = false;
