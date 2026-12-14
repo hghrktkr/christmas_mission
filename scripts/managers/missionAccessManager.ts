@@ -1,3 +1,4 @@
+import { ACTIVITY, setCheckpoint, restoreStage, isStopping } from "./recovery";
 import { BlockVolume, LocationInUnloadedChunkError, Player, Vector3, world, system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { canStart, guide, arrived, placeTree, ids, levels, load } from "./storyManager";
@@ -42,16 +43,24 @@ export async function chooseMission(player: Player, id: MissionId): Promise<void
     .body("ちょうせんする レベルを えらぼう！");
   for (const lv of available) form.button("レベル " + lv[2] + (flags[lv] ? "  §aクリア！" : ""));
   const result = await form.show(player);
-  if (result.canceled || result.selection === undefined || !player.isValid) return;
+  if (isStopping() || result.canceled || result.selection === undefined || !player.isValid) return;
   const lv = available[result.selection];
   if (!lv) return;
-  const onClear = () => recordClear(player, id, lv);
+  const onClear = () => {
+    if (!isStopping()) recordClear(player, id, lv);
+  };
   const Manager = { mission1: Mission1StageManager, mission2: Mission2Manager, mission3: Mission3Manager }[id];
-  setActionBar(player, "");
+  restoreStage();
+  player.setDynamicProperty(ACTIVITY, id);
   try {
+    setCheckpoint(player, [StoryState.MISSION_1, StoryState.MISSION_2, StoryState.MISSION_3][ids.indexOf(id)]);
+    setActionBar(player, "");
     await new Manager(lv, onClear).runGame(player);
   } finally {
-    if (player.isValid) guide(player, load(player));
+    if (player.isValid && !isStopping()) {
+      player.setDynamicProperty(ACTIVITY, undefined);
+      guide(player, load(player));
+    }
   }
 }
 
@@ -63,7 +72,9 @@ function contains([a, b]: Area, p: Vector3): boolean {
 const opened = new Set<MissionId>();
 function openNearby(player: Player, data: StoryProgress): void {
   for (const id of routes) {
-    if (opened.has(id) || !isMissionCleared(data.missions[id])) continue;
+    const key = "edu:relock_" + id;
+    const unlocked = isMissionCleared(data.missions[id]);
+    if (opened.has(id) || (!unlocked && !world.getDynamicProperty(key))) continue;
     const { bars } = fireplaces[id];
     const dim = player.dimension;
     try {
@@ -72,6 +83,14 @@ function openNearby(player: Player, data: StoryProgress): void {
       if (error instanceof LocationInUnloadedChunkError) continue;
       throw error;
     }
+    if (!unlocked) {
+      dim.fillBlocks(new BlockVolume(...bars), "minecraft:iron_bars", {
+        blockFilter: { includeTypes: ["minecraft:air"] },
+      });
+      world.setDynamicProperty(key, undefined);
+      continue;
+    }
+    world.setDynamicProperty(key, undefined);
     dim.fillBlocks(new BlockVolume(...bars), "minecraft:air", {
       blockFilter: { includeTypes: ["minecraft:iron_bars"] },
     });
@@ -80,8 +99,16 @@ function openNearby(player: Player, data: StoryProgress): void {
 }
 
 let insideLastTick = false;
+let moving = false;
+export function isMoving() {
+  return moving;
+}
+export function resetRoutes() {
+  opened.clear();
+  insideLastTick = false;
+  for (const id of routes) world.setDynamicProperty("edu:relock_" + id, true);
+}
 export function watchFireplaces(isBusy: () => boolean): void {
-  let moving = false;
   system.runInterval(async () => {
     if (moving) return;
     const player = world.getAllPlayers()[0];
@@ -100,13 +127,15 @@ export function watchFireplaces(isBusy: () => boolean): void {
       if (!id || !entered || !opened.has(id) || !isMissionCleared(data.missions[id])) return;
       const { destination, arrivalYaw } = fireplaces[id];
       moving = true;
+      player.setDynamicProperty(ACTIVITY, "fireplace");
       await fadeTp(player, destination);
       if (arrivalYaw !== undefined && player.isValid) player.setRotation({ x: 0, y: arrivalYaw });
-      if (player.isValid) arrived(player, load(player), id);
+      if (player.isValid && !isStopping()) arrived(player, load(player), id);
     } catch (error) {
       console.warn(String(error));
       if (moving && player.isValid) player.sendMessage("いどうできなかったよ。だんろに もういちど はいってね。");
     } finally {
+      if (moving && player.isValid) player.setDynamicProperty(ACTIVITY, undefined);
       moving = false;
     }
   }, 1);

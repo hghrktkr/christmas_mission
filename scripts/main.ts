@@ -1,6 +1,6 @@
-import { startStory } from "./managers/storyManager";
+import { startStory, isRecovering } from "./managers/storyManager";
 import { Player, system, world } from "@minecraft/server";
-import { buttonMission, chooseMission, watchFireplaces } from "./managers/missionAccessManager";
+import { buttonMission, chooseMission, watchFireplaces, isMoving, resetRoutes } from "./managers/missionAccessManager";
 import { MinecraftItemTypes } from "@minecraft/vanilla-data";
 import { isTestMode } from "./config/testMode";
 import { Mission1StageManager } from "./missions/mission1/mission1StageManager";
@@ -28,10 +28,18 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
 // 1ワールドで共有するステージは、リザルトを閉じるまで占有する。
 let active = false;
-startStory(() => active);
-watchFireplaces(() => active);
+startStory(() => active || isMoving(), resetRoutes);
+watchFireplaces(() => active || isRecovering());
 world.afterEvents.buttonPush.subscribe(async ({ source, block }) => {
-  if (active || !(source instanceof Player) || !source.isValid || block.dimension.id !== "minecraft:overworld") return;
+  if (
+    active ||
+    isRecovering() ||
+    isMoving() ||
+    !(source instanceof Player) ||
+    !source.isValid ||
+    block.dimension.id !== "minecraft:overworld"
+  )
+    return;
   const id = buttonMission(block.location);
   if (!id) return;
   active = true;

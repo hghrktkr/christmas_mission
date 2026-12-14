@@ -1,5 +1,7 @@
+import { applySettings, watchSettings } from "./worldSettings";
 import { PlayerPermissionLevel, Player, system, world, Vector3 } from "@minecraft/server";
-import { fireplaces } from "../config/missionAccess";
+import { phaseLocations } from "../config/phaseLocations";
+import { ACTIVITY, cleanup, restoreControls, setCheckpoint, clearStop, requestStop, isStopping } from "./recovery";
 import { GameLevel } from "../config/gameConfig";
 import {
   DEFAULT_STORY_PROGRESS,
@@ -10,7 +12,6 @@ import {
   StoryState as S,
 } from "../config/storyConfig";
 import { NpcManager } from "./npcManager";
-import { entityWalk } from "../utils/teleport";
 import { broadcastTitle, setActionBar } from "../utils/message";
 
 export const ids: MissionId[] = ["mission1", "mission2", "mission3"];
@@ -30,40 +31,34 @@ export function load(player: Player): StoryProgress {
 
 const intros = [S.MISSION1_INTRO, S.MISSION2_INTRO, S.MISSION3_INTRO];
 const playing = [S.MISSION_1, S.MISSION_2, S.MISSION_3];
-const home = { x: -828, y: 71, z: 747 };
-const walks: Partial<Record<S, Vector3>> = {};
 // 建築側の保存名と原点が確定したら登録する。
 const trees: Partial<Record<"mission1" | "mission2", { name: string; origin: Vector3 }>> = {};
 
-function santa() {
-  const dim = world.getDimension("overworld");
-  const data = { type: "edu:santa_claus_red", name: "サンタクロース", dim, pos: home };
-  const existing = NpcManager.get(data) ?? dim.getEntities({ type: data.type })[0];
-  if (existing) {
-    existing.nameTag = data.name;
-    return existing;
-  }
-  if (!dim.getBlock(home)) return;
-  const npc = NpcManager.spawn(data);
-  npc.setRotation({ x: 0, y: 0 });
-  return npc;
+const santaType = "edu:santa_claus_red";
+let generation = 0;
+let dialoguePending = false;
+let recovering = false;
+let busy = () => false;
+export function isRecovering() {
+  return recovering || isStopping();
 }
 
 function prepareDialogue(state: S) {
-  const npc = santa();
-  if (!npc) return;
-  // 工場の帰りの暖炉はまだ閉じているため、説明中は同じサンタを到着地点のそばに置く。
-  if (state === S.MISSION2_INTRO) {
-    const { x, y, z } = fireplaces.mission1.destination;
-    npc.teleport({ x, y, z: z - 2 }, { rotation: { x: 0, y: 0 } });
-  } else if (state === S.OPENING || state === S.MISSION_2 || state === S.MISSION3_INTRO) {
-    npc.teleport(home, { rotation: { x: 0, y: 0 } });
-  }
+  const dim = world.getDimension("overworld");
+  const { santa: pos, santaYaw } = phaseLocations[state];
+  if (!dim.getBlock(pos)) throw new Error("Santa: chunk unavailable");
+  const data = { type: santaType, name: "サンタクロース", dim, pos };
+  const npc = NpcManager.get(data) ?? dim.getEntities({ type: santaType })[0] ?? NpcManager.spawn(data);
+  npc.nameTag = data.name;
+  npc.teleport(pos, { rotation: { x: 0, y: santaYaw } });
   const scene = state.toLowerCase().replace("mission_", "mission");
-  NpcManager.changeDialogue(npc, scene);
+  if (!NpcManager.changeDialogue(npc, scene)) throw new Error("Santa dialogue: " + scene);
+  for (const other of dim.getEntities({ type: santaType })) {
+    if (other.id !== npc.id) other.remove();
+  }
 }
 
-export function guide(player: Player, data: StoryProgress) {
+function showGuide(player: Player, data: StoryProgress) {
   const i = playing.indexOf(data.state);
   let hint = "サンタクロースに はなしかけよう！";
   if (i >= 0) {
@@ -73,19 +68,35 @@ export function guide(player: Player, data: StoryProgress) {
   if (data.state === S.MISSION2_CLEARED) hint = "だんろから いえに もどろう！";
   if (data.state === S.ENDING) hint = "";
   setActionBar(player, hint);
+  setCheckpoint(player, data.state);
   prepareDialogue(data.state);
+}
+
+// 失敗時はキャッシュではなく最新の保存フェーズを読み直す。新しい遷移があれば古い再試行を破棄。
+export function guide(player: Player, data: StoryProgress) {
+  const token = ++generation;
+  function apply(attempt: number) {
+    if (!player.isValid || token !== generation || (attempt && busy())) return;
+    try {
+      showGuide(player, attempt === 0 ? data : load(player));
+      dialoguePending = false;
+    } catch (error) {
+      dialoguePending = true;
+      console.warn("[Story] " + String(error));
+      if (attempt < 3) system.runTimeout(() => apply(attempt + 1), 20);
+      else player.sendMessage("サンタを よびだせなかったよ。せんせいに しらせてね。");
+    }
+  }
+  apply(0);
 }
 
 function advance(player: Player, data: StoryProgress, state: S) {
   data.state = state;
   player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
+  applySettings(player, state);
   guide(player, data);
-  const target = walks[state];
-  if (target) {
-    const npc = santa();
-    if (npc) void entityWalk(npc.dimension, npc.typeId, npc.location, target, npc.nameTag).catch(console.warn);
-  }
-  if (state === S.ENDING) broadcastTitle("§6メリークリスマス！", "クリアおめでとう！");
+  if (state === S.MISSION_3) player.sendMessage({ translate: "message.story.upstairs" });
+  if (state === S.ENDING) title(state);
 }
 
 export function arrived(player: Player, data: StoryProgress, id: MissionId) {
@@ -114,44 +125,146 @@ export function placeTree(id: "mission1" | "mission2") {
   if (tree) world.structureManager.place(tree.name, world.getDimension("overworld"), tree.origin);
 }
 
-export function startStory(busy: () => boolean) {
+function normalize(data: StoryProgress) {
+  // 旧版の進行状態を Lv1 の記録と照合する。
+  const missing = ids.findIndex((id) => !isMissionCleared(data.missions[id]));
+  const order = Object.values(S);
+  if (missing >= 0 && order.indexOf(data.state) > order.indexOf(playing[missing])) data.state = intros[missing];
+  const current = playing.indexOf(data.state);
+  if (current >= 0 && isMissionCleared(data.missions[ids[current]])) {
+    data.state = [S.MISSION1_CLEARED, S.MISSION2_CLEARED, S.MISSION3_CLEARED][current];
+  }
+}
+function title(state: S) {
+  if (state === S.OPENING) broadcastTitle("Christmas Missions!!", "サンタクロースの おてつだい");
+  if (state === S.ENDING) broadcastTitle("§6メリークリスマス！", "クリアおめでとう！");
+}
+
+// 復旧中に別の開始ボタンや古いタイマーが割り込まないようにする。
+function restore(player: Player, forceMove: boolean, showTitle: boolean) {
+  const token = ++generation;
+  recovering = true;
+  function run(attempt: number) {
+    if (token !== generation) return;
+    if (!player.isValid) {
+      recovering = false;
+      return;
+    }
+    try {
+      restoreControls(player);
+      const data = load(player);
+      normalize(data);
+      applySettings(player, data.state);
+      const activity = player.getDynamicProperty(ACTIVITY);
+      const move = forceMove || activity !== undefined || data.state === S.OPENING;
+      player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
+      const interrupted = ids.findIndex((id) => id === activity);
+      // 再挑戦を含め、中断したゲームは開始地点からやり直す。
+      const target = interrupted >= 0 && !forceMove ? playing[interrupted] : data.state;
+      setCheckpoint(player, target, move);
+      cleanup(player);
+      player.setDynamicProperty(ACTIVITY, undefined);
+      recovering = false;
+      if (showTitle && (forceMove || data.state === S.OPENING)) title(data.state);
+      if (activity !== undefined) player.sendMessage({ translate: "message.story.mission_restored" });
+      guide(player, data);
+    } catch (error) {
+      console.warn("[Story restore] " + String(error));
+      if (attempt < 4) system.runTimeout(() => run(attempt + 1), 20);
+      else {
+        recovering = false;
+        player.sendMessage("ふっき できなかったよ。せんせいに しらせてね。");
+      }
+    }
+  }
+  run(0);
+}
+
+// 終了処理の完了前にステージを再構築すると、古いタイマーで再度破壊される。
+function resumeWhenIdle(player: Player, forceMove: boolean, initialSpawn: boolean) {
+  if (busy()) requestStop();
+  function resume() {
+    if (!player.isValid) {
+      clearStop();
+      return;
+    }
+    if (busy()) {
+      system.runTimeout(resume, 5);
+      return;
+    }
+    clearStop();
+    restore(player, forceMove, initialSpawn);
+  }
+  resume();
+}
+
+const commands = ["status", "recover", "reset", ...ids, "ending"];
+function admin(player: Player, message: string, resetRoutes: () => void) {
+  if (!(player.playerPermissionLevel >= PlayerPermissionLevel.Operator)) return;
+  const [cmd] = message.split(" ");
+  if (cmd === "status") {
+    player.sendMessage(
+      JSON.stringify({
+        progress: player.getDynamicProperty(STORY_PROGRESS_PROPERTY),
+        activity: player.getDynamicProperty(ACTIVITY),
+        busy: busy(),
+        recovering,
+      })
+    );
+    return;
+  }
+  if (cmd === "recover" && !isRecovering()) {
+    resumeWhenIdle(player, true, false);
+    return;
+  }
+  if (busy() || isRecovering()) {
+    player.sendMessage("ゲーム・移動・復旧の終了後に実行してください。");
+    return;
+  }
+
+  if (message !== cmd + " confirm") {
+    player.sendMessage("進行記録を置き換えます。実行するには /scriptevent edu:story " + cmd + " confirm");
+    return;
+  }
+  const data: StoryProgress = JSON.parse(JSON.stringify(DEFAULT_STORY_PROGRESS));
+  const index = cmd === "ending" ? ids.length : ids.indexOf(cmd as MissionId);
+  for (let i = 0; i < index; i++) data.missions[ids[i]].lv1 = true;
+  data.state = cmd === "reset" ? S.OPENING : cmd === "ending" ? S.ENDING : intros[index];
+  player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
+  player.setDynamicProperty(ACTIVITY, undefined);
+  resetRoutes();
+  restore(player, true, true);
+}
+
+export function startStory(isBusy: () => boolean, resetRoutes: () => void) {
+  busy = isBusy;
+  watchSettings();
   world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (!initialSpawn) return;
-    world.gameRules.showCoordinates = false;
-    const data = load(player);
-    if (data.state === S.OPENING) {
-      player.teleport(
-        { x: -836, y: 71, z: 753.5 },
-        { dimension: world.getDimension("overworld"), rotation: { x: 0, y: -90 } }
-      );
-      broadcastTitle("Christmas Missions!!", "サンタクロースの おてつだい");
-    }
-    // 旧版の進行状態を Lv1 の記録と照合する。
-    const missing = ids.findIndex((id) => !isMissionCleared(data.missions[id]));
-    const order = Object.values(S);
-    if (missing >= 0 && order.indexOf(data.state) > order.indexOf(playing[missing])) data.state = intros[missing];
-    const current = playing.indexOf(data.state);
-    if (current >= 0 && isMissionCleared(data.missions[ids[current]])) {
-      data.state = [S.MISSION1_CLEARED, S.MISSION2_CLEARED, S.MISSION3_CLEARED][current];
-    }
-    player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
-    system.runTimeout(() => {
-      if (player.isValid && !busy()) guide(player, load(player));
-    }, 10);
+    if (!isStopping()) resumeWhenIdle(player, false, initialSpawn);
   });
+  system.runInterval(() => {
+    if (busy() || isRecovering()) return;
+    const player = world.getAllPlayers()[0];
+    if (!player || player.getDynamicProperty(STORY_PROGRESS_PROPERTY) === undefined) return;
+    const npcs = world.getDimension("overworld").getEntities({ type: santaType });
+    if (npcs.length !== 1 || dialoguePending) {
+      try {
+        guide(player, load(player));
+      } catch (error) {
+        console.warn(String(error));
+      }
+    }
+  }, 100);
   system.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceEntity }) => {
-    if (id !== "edu:story" || busy()) return;
+    if (id !== "edu:story") return;
+    if (commands.includes(message.split(" ")[0])) {
+      if (sourceEntity instanceof Player) admin(sourceEntity, message, resetRoutes);
+      return;
+    }
+    if (busy() || isRecovering()) return;
     const player = world.getAllPlayers()[0];
     if (!player) return;
     const data = load(player);
-    if (
-      message === "status" &&
-      sourceEntity instanceof Player &&
-      sourceEntity.playerPermissionLevel >= PlayerPermissionLevel.Operator
-    ) {
-      sourceEntity.sendMessage(JSON.stringify(data));
-      return;
-    }
     if (sourceEntity?.typeId !== "edu:santa_claus_red" && sourceEntity?.id !== player.id) return;
     if (message === "accept_request" && data.state === S.OPENING) advance(player, data, S.MISSION1_INTRO);
     const i = intros.indexOf(data.state);

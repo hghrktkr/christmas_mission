@@ -1,3 +1,4 @@
+import { isStopping } from "../../managers/recovery";
 import { Player, system } from "@minecraft/server";
 import { GiftCondition, GiftDefinition, Mission2Config, SortingDestination } from "../../config/mission2Config";
 import { broadcastChat, broadcastTitle, setActionBar, systemMessage } from "../../utils/message";
@@ -57,6 +58,7 @@ export class Mission2Manager {
     this.currentRule = this.selectRandomRule();
 
     await this.ruleExplanation(player);
+    if (isStopping()) return;
     if (!player.isValid) return;
 
     broadcastTitle(
@@ -76,6 +78,7 @@ export class Mission2Manager {
     this.set(player);
 
     while (this.isRunning) {
+      if (isStopping()) return;
       if (this.failure) throw this.failure;
       if (!player.isValid) return;
       const elapsed = this.getElapsedTime();
@@ -88,7 +91,7 @@ export class Mission2Manager {
       await system.waitTicks(20);
     }
 
-    await this.endGame(player);
+    if (!isStopping()) await this.endGame(player);
   }
 
   /** 終了処理 */

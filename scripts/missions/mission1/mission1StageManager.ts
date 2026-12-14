@@ -1,3 +1,5 @@
+import { missionCoordinates } from "../../managers/worldSettings";
+import { backupStage, restoreStage, isStopping } from "../../managers/recovery";
 import {
   EntityDamageCause,
   EntityHurtAfterEvent,
@@ -11,7 +13,7 @@ import {
 import { GameLevel } from "../../config/gameConfig";
 import { mission1Config, Mission1Data } from "../../config/mission1Config";
 import { broadcastTitle, setActionBar, systemMessage } from "../../utils/message";
-import { convertToDLoc, isSameLocation, makeBlockVolume, offset, toBlockLocation } from "../../utils/location";
+import { isSameLocation, makeBlockVolume, offset, toBlockLocation } from "../../utils/location";
 import { fadeTp } from "../../utils/teleport";
 import { MinecraftBlockTypes } from "@minecraft/vanilla-data";
 
@@ -33,11 +35,12 @@ export class Mission1StageManager {
   /** ゲーム全体の処理 */
   public async runGame(player: Player): Promise<void> {
     const movement = player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
+    const previousCoordinates = world.gameRules.showCoordinates;
     try {
-      world.gameRules.showCoordinates = this.lv !== "lv1";
+      missionCoordinates(this.lv !== "lv1");
       await this.play(player);
     } finally {
-      world.gameRules.showCoordinates = false;
+      missionCoordinates(previousCoordinates);
       if (player.isValid) {
         player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, movement);
         player.stopMusic();
@@ -57,7 +60,7 @@ export class Mission1StageManager {
       }
     }
     // 初期化
-    this.initialize(player);
+    this.initialize();
 
     if (this.survivals === undefined || this.deaths === undefined) {
       throw new Error("[Mission1StageManager runGame] 初期化失敗");
@@ -66,17 +69,20 @@ export class Mission1StageManager {
     broadcastTitle("§6ゲームスタート！！");
     player.playMusic("edu.mission1_bgm", { loop: true });
     await system.waitTicks(30);
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
 
     // 必要回数までラウンドを繰り返す
     while (this.survivals <= rule.requiredSurvivals) {
       const resultRound = await this.runRound(player);
+      if (isStopping()) return;
 
       // クリアまたはゲームオーバーの処理
       if (resultRound) {
         broadcastTitle(`§a${this.survivals}かいめクリア！`);
         player.playSound("edu.good");
         await system.waitTicks(20);
+        if (isStopping()) return;
         if (!player.isValid) throw new Error("Player left");
         this.survivals++;
       } else {
@@ -93,6 +99,7 @@ export class Mission1StageManager {
           player.playSound("edu.miss");
           systemMessage(`[Mission1StageManager runGame] ${this.deaths}回死亡`);
           await system.waitTicks(20);
+          if (isStopping()) return;
           if (!player.isValid) throw new Error("Player left");
         }
       }
@@ -110,16 +117,10 @@ export class Mission1StageManager {
   }
 
   /** 初期化 */
-  private initialize(player: Player): void {
-    const { spawnPointRoom } = this.getData();
-    const dLoc = convertToDLoc(player.dimension, spawnPointRoom);
-
+  private initialize(): void {
     this.correctPos = undefined;
     this.survivals = 1;
     this.deaths = 0;
-
-    // スポーンポイント更新
-    player.setSpawnPoint(dLoc);
   }
 
   /** 固定ステージを開始時に一度だけ調べる。階段や頭上の狭い場所を除く。 */
@@ -268,6 +269,7 @@ export class Mission1StageManager {
     setActionBar(player, correctText);
 
     await system.waitTicks(60);
+    if (isStopping()) return false;
     if (!player.isValid) throw new Error("Player left");
 
     // スタートして動作開始
@@ -290,6 +292,7 @@ export class Mission1StageManager {
 
       // 1秒待つ
       await system.waitTicks(20);
+      if (isStopping()) return false;
       if (!player.isValid) throw new Error("Player left");
     }
 
@@ -318,6 +321,7 @@ export class Mission1StageManager {
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
 
     await system.waitTicks(40);
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
 
     // 立体ステージでは床の置換や金床の設置を行わない。
@@ -335,6 +339,7 @@ export class Mission1StageManager {
     const index = Math.floor(Math.random() * effects.length);
     player.playMusic("edu.alert");
     await effects[index]();
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
     player.stopMusic();
   }
@@ -349,20 +354,15 @@ export class Mission1StageManager {
     const volume = makeBlockVolume(stageOrigin, stageOffset);
     const volumeBelow = makeBlockVolume(originBelow, stageOffset);
     const dimension = player.dimension;
-    // Lv2 と立体ステージが重なるため、失敗演出後は元の床に戻す。
-    const snapshot = [...volume.getBlockLocationIterator(), ...volumeBelow.getBlockLocationIterator()].map((pos) => {
-      const block = dimension.getBlock(pos);
-      if (!block) throw new Error("Mission1 floor unavailable");
-      return { block, permutation: block.permutation };
-    });
+    backupStage(this.lv, true);
     try {
       dimension.fillBlocks(volumeBelow, MinecraftBlockTypes.Lava);
       dimension.fillBlocks(volume, MinecraftBlockTypes.Air);
       player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
       await system.waitTicks(40);
-      if (player.isValid) player.applyDamage(200, { cause: EntityDamageCause.lava });
+      if (player.isValid && !isStopping()) player.applyDamage(200, { cause: EntityDamageCause.lava });
     } finally {
-      for (const { block, permutation } of snapshot) block.setPermutation(permutation);
+      restoreStage();
     }
   }
 
@@ -375,7 +375,7 @@ export class Mission1StageManager {
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
     broadcastTitle("§c金床だ！！");
     await system.waitTicks(20);
-    if (!player.isValid) return;
+    if (!player.isValid || isStopping()) return;
 
     let hit!: () => void;
     const impact = new Promise<void>((resolve) => {
@@ -384,6 +384,7 @@ export class Mission1StageManager {
     const handler = (event: EntityHurtAfterEvent): void => {
       if (event.hurtEntity.id === player.id && event.damageSource.cause === EntityDamageCause.anvil) hit();
     };
+    backupStage(this.lv, false);
     try {
       world.afterEvents.entityHurt.subscribe(handler);
       try {
@@ -392,17 +393,14 @@ export class Mission1StageManager {
       } finally {
         world.afterEvents.entityHurt.unsubscribe(handler);
       }
-      if (!player.isValid) return;
+      if (!player.isValid || isStopping()) return;
       player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
       player.applyDamage(200, { cause: EntityDamageCause.anvil });
       await system.waitTicks(20);
+      if (isStopping()) return;
       if (!player.isValid) throw new Error("Player left");
     } finally {
-      const startFix = offset(stageOrigin, { x: 0, y: 1, z: 0 });
-      const volumeFix = makeBlockVolume(startFix, { ...stageOffset, y: 3 });
-      dimension.fillBlocks(volumeFix, MinecraftBlockTypes.Air, {
-        blockFilter: { includeTypes: [MinecraftBlockTypes.Anvil] },
-      });
+      restoreStage();
     }
   }
 
@@ -411,6 +409,7 @@ export class Mission1StageManager {
     player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
     broadcastTitle("§cばくはつするー！！");
     await system.waitTicks(40);
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
 
     const countdown = [3, 2, 1];
@@ -419,6 +418,7 @@ export class Mission1StageManager {
       broadcastTitle(`§c${num}`);
       player.playSound("edu.switch");
       await system.waitTicks(20);
+      if (isStopping()) return;
       if (!player.isValid) throw new Error("Player left");
     }
 

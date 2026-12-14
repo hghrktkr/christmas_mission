@@ -22,6 +22,7 @@ entity.edu:santa_claus_red.name=Santa Claus in Red
 entity.edu:snowman.name=Snowman
 entity.edu:stuffed_bear.name=Teddy Bear
 
+item.edu:hint.name=Hint
 item.edu:hint=Hint
 
 ## Santa Claus
@@ -54,7 +55,7 @@ dialog.santa.mission2.text=プレゼントの つつみがみや リボンの �
 dialog.santa.mission2_cleared.text=いやあ、たすかったぞ！ これで プレゼントの じゅんびが ずいぶん すすんだわい。じゃが、あと ひとつだけ おねがいが あるんじゃ。つぎは わしの いえの 2かいへ むかっておくれ。さいごの おしごとを おねがいするぞ！
 
 ## mission3_intro
-dialog.santa.mission3_intro.text=ここには、たくさんの プレゼントが しまってあるぞ。ところが、いま ひつような プレゼントが どこにあるのか わからなくなってしまってな。のこっているのは、いくつかの てがかりだけじゃ。てがかりを よく かんがえて、ひつような プレゼントを ぜんぶ みつけてくれんか？
+dialog.santa.mission3_intro.text=2かいの へやに、たくさんの プレゼントが しまってあるぞ。ところが、いま ひつような プレゼントが どこにあるのか わからなくなってしまってな。のこっているのは、いくつかの てがかりだけじゃ。てがかりを よく かんがえて、ひつような プレゼントを ぜんぶ みつけてくれんか？
 
 ## mission3
 dialog.santa.mission3.text=てがかりは、ひとつひとつ よく たしかめるんじゃぞ。プレゼントの いろや おいてある ばしょに ちゅうもくじゃ。よく かんがえれば、きっと みつかるはずじゃ！
@@ -92,7 +93,7 @@ subtitle.story.mission2_arrival=ミッション2
 message.story.mission2_arrival=§eプレゼントこうじょうに ついた！
 message.story.mission2_cleared=§aプレゼントの しわけが おわった！
 message.story.mission2_return=§eサンタクロースの いえに もどろう！
-message.story.stairs_unlocked=§e2かいへ つづく かいだんが つかえるように なった！
+message.story.upstairs=§e2かいの へやで プレゼントを さがそう！
 
 ## Mission 3
 message.story.mission3_arrival=§eプレゼントが おいてある へやに ついた！
