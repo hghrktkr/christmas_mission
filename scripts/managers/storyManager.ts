@@ -62,7 +62,7 @@ export class StoryManager {
       try {
         this.load(player);
       } catch (error) {
-        console.warn(`[StoryManager initialize] ${error}`);
+        world.sendMessage(`[StoryManager initialize] ${error}`);
       }
     });
   }
