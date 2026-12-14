@@ -27,10 +27,10 @@ export class Mission1StageManager {
   }
 
   /** ゲーム全体の処理 */
-  public async runGame(player: Player): Promise<void> {
+  public async runGame(player: Player): Promise<boolean> {
     const movement = player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
     try {
-      await this.play(player);
+      return await this.play(player);
     } finally {
       if (player.isValid) {
         player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, movement);
@@ -40,7 +40,7 @@ export class Mission1StageManager {
     }
   }
 
-  private async play(player: Player): Promise<void> {
+  private async play(player: Player): Promise<boolean> {
     const { rule } = this.getData();
     // 初期化
     this.initialize(player);
@@ -73,7 +73,7 @@ export class Mission1StageManager {
           player.stopMusic();
           await this.playDeathEffect(player);
           setActionBar(player, "");
-          return;
+          return false;
         } else {
           broadcastTitle("§bざんねん・・・");
           player.playSound("edu.miss");
@@ -84,10 +84,10 @@ export class Mission1StageManager {
       }
     }
 
-    // クリア処理を後で追加
     player.stopMusic();
     await this.playGameClearEffect(player);
     setActionBar(player, "");
+    return true;
   }
 
   /** lvに応じてデータ取得 */

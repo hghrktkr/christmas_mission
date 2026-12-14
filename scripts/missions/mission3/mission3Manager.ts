@@ -67,9 +67,10 @@ export class Mission3Manager {
     this.hintGenerator = new HintGenerator();
   }
 
-  public async runGame(player: Player): Promise<void> {
+  public async runGame(player: Player): Promise<boolean> {
     try {
       await this.play(player);
+      return this.isCleared;
     } finally {
       this.isRunning = false;
       setActionBar(player, "");
@@ -297,7 +298,7 @@ export class Mission3Manager {
       this.hintOpen = false;
       uiManager.closeAllForms(player);
     }
-    this.removeItem(player);
+    Mission3Manager.removeItem(player);
 
     if (this.isCleared) {
       await system.waitTicks(20);
@@ -313,7 +314,13 @@ export class Mission3Manager {
     if (player.isValid) await this.showResult(player);
   }
 
-  private removeItem(player: Player): void {
+  public static recover(player: Player): void {
+    new GiftManager().removeGifts();
+    new LandmarkManager().removeLandmarks();
+    Mission3Manager.removeItem(player);
+  }
+
+  private static removeItem(player: Player): void {
     // 持っているアイテムを削除
     if (!player.isValid) return;
     // eslint-disable-next-line minecraft-linting/avoid-unnecessary-command -- clearAll ではヒント以外も消えてしまうため
@@ -430,7 +437,7 @@ export class Mission3Manager {
       try {
         this.landmarkManager.removeLandmarks();
       } finally {
-        this.removeItem(player);
+        Mission3Manager.removeItem(player);
         if (this.hintOpen && player.isValid) uiManager.closeAllForms(player);
         this.hintOpen = false;
       }

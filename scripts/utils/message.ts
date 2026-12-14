@@ -6,7 +6,9 @@ import { isTestMode } from "../config/testMode";
 let actionBarInterval: number | undefined;
 
 /** 全プレイヤーにタイトル表示 */
+export let titleUntil = 0;
 export function broadcastTitle(title: string, subtitle: string = "") {
+  titleUntil = system.currentTick + 106;
   for (const player of world.getPlayers()) {
     player.onScreenDisplay.setTitle(title, {
       stayDuration: 100,

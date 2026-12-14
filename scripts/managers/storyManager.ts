@@ -52,19 +52,23 @@ export class StoryManager {
   private static initialized = false;
 
   /** ワールドへの初回参加・再参加時に保存データを読み込む。死亡後のリスポーンでは初期化しない。 */
-  static initialize(): void {
+  static initialize(onReady: (player: Player, first: boolean) => void): void {
     if (this.initialized) return;
     this.initialized = true;
 
-    world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-      if (!initialSpawn) return;
-
+    const ready = (player: Player) => {
       try {
+        const first = player.getDynamicProperty(STORY_PROGRESS_PROPERTY) === undefined;
         this.load(player);
+        onReady(player, first);
       } catch (error) {
-        world.sendMessage(`[StoryManager initialize] ${error}`);
+        world.sendMessage("[StoryManager initialize] " + String(error));
       }
+    };
+    world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+      if (initialSpawn) ready(player);
     });
+    world.afterEvents.worldLoad.subscribe(() => world.getAllPlayers().forEach(ready));
   }
 
   /** 未保存の場合のみ初期データを作る。破損したデータは自動で上書きしない。 */

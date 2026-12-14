@@ -1,4 +1,4 @@
-import { Player, system } from "@minecraft/server";
+import { Player, system, world } from "@minecraft/server";
 import { GiftCondition, GiftDefinition, Mission2Config, SortingDestination } from "../../config/mission2Config";
 import { broadcastChat, broadcastTitle, setActionBar, systemMessage } from "../../utils/message";
 import { CraneManager } from "./craneManager";
@@ -33,9 +33,15 @@ export class Mission2Manager {
     });
   }
 
-  public async runGame(player: Player): Promise<void> {
+  public static recover(): void {
+    const dimension = world.getDimension(Mission2Config.dimensionId);
+    new GiftManager().cleanUp(dimension);
+    new CraneManager().cleanUp(dimension);
+  }
+
+  public async runGame(player: Player): Promise<boolean> {
     try {
-      await this.play(player);
+      return await this.play(player);
     } finally {
       await this.stopTransport();
       setActionBar(player, "");
@@ -57,13 +63,13 @@ export class Mission2Manager {
     this.transport = undefined;
   }
 
-  private async play(player: Player): Promise<void> {
+  private async play(player: Player): Promise<boolean> {
     this.failure = undefined;
     this.initialize(player);
     this.currentRule = this.selectRandomRule();
 
     await this.ruleExplanation(player);
-    if (!player.isValid) return;
+    if (!player.isValid) return false;
 
     broadcastTitle(
       "§6ゲームスタート！！",
@@ -76,14 +82,14 @@ export class Mission2Manager {
 
     player.playMusic("edu.mission2_bgm", { loop: true });
     await system.waitTicks(40);
-    if (!player.isValid) return;
+    if (!player.isValid) return false;
 
     // 初回分
     this.set(player);
 
     while (this.isRunning) {
       if (this.failure) throw this.failure;
-      if (!player.isValid) return;
+      if (!player.isValid) return false;
       const elapsed = this.getElapsedTime();
 
       if (elapsed >= Mission2Config.timeLimitSeconds) {
@@ -94,11 +100,11 @@ export class Mission2Manager {
       await system.waitTicks(20);
     }
 
-    await this.endGame(player);
+    return this.endGame(player);
   }
 
   /** 終了処理 */
-  private async endGame(player: Player): Promise<void> {
+  private async endGame(player: Player): Promise<boolean> {
     broadcastTitle(`§aしゅうりょう！！`);
     setActionBar(player, "");
     player.playSound("edu.gong");
@@ -113,14 +119,14 @@ export class Mission2Manager {
     const result = this.sortingManager.getScore();
 
     await system.waitTicks(60);
-    if (!player.isValid) return;
+    if (!player.isValid) return false;
 
     // 結果表示
-    await this.playResultEffect(player, result);
+    return this.playResultEffect(player, result);
   }
 
   /** スコアに応じて結果表示 */
-  private async playResultEffect(player: Player, result: SortingResult): Promise<void> {
+  private async playResultEffect(player: Player, result: SortingResult): Promise<boolean> {
     const targetScore = Mission2Config.result[this.lv].targetScore;
     const isClear = result.score >= targetScore;
 
@@ -134,8 +140,9 @@ export class Mission2Manager {
     }
 
     await system.waitTicks(60);
-    if (!player.isValid) return;
+    if (!player.isValid) return false;
     await this.showResult(player, result);
+    return isClear;
   }
 
   private async showResult(player: Player, result: SortingResult): Promise<void> {
