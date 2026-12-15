@@ -16,6 +16,7 @@ export type CameraKeyframe = {
 
 export type CameraSequenceOptions = {
   onComplete?: () => void;
+  onError?: (error: unknown) => void;
   skippable?: boolean;
 };
 
@@ -36,36 +37,46 @@ export class CameraController {
 
       const handle = system.runTimeout(() => {
         if (!player.isValid) return this.stop(player);
-        step.onStart?.();
+        try {
+          step.onStart?.();
 
-        player.camera.setCamera("minecraft:free", {
-          location: step.location,
+          player.camera.setCamera("minecraft:free", {
+            location: step.location,
 
-          ...(step.lookAt ? { facingLocation: step.lookAt } : step.rotation ? { rotation: step.rotation } : {}),
+            ...(step.lookAt ? { facingLocation: step.lookAt } : step.rotation ? { rotation: step.rotation } : {}),
 
-          easeOptions: {
-            easeTime: step.duration,
-            easeType: step.easeType ?? EasingType.InOutSine,
-          },
-        });
+            ...(step.duration > 0
+              ? {
+                  easeOptions: {
+                    easeTime: step.duration,
+                    easeType: step.easeType ?? EasingType.InOutSine,
+                  },
+                }
+              : {}),
+          });
 
-        // 終了イベント
-        const endHandle = system.runTimeout(() => {
-          if (!player.isValid) return this.stop(player);
-          step.onEnd?.();
+          // 終了イベント
+          const endHandle = system.runTimeout(() => {
+            if (!player.isValid) return this.stop(player);
+            step.onEnd?.();
 
-          if (index === steps.length - 1) {
-            this.timeouts.delete(id);
-            options?.onComplete?.();
-          }
-        }, step.duration * 20);
+            if (index === steps.length - 1) {
+              this.timeouts.delete(id);
+              options?.onComplete?.();
+            }
+          }, step.duration * 20);
 
-        handles.push(endHandle);
+          handles.push(endHandle);
+        } catch (error) {
+          this.stop(player);
+          if (options?.onError) options.onError(error);
+          else console.warn(String(error));
+        }
       }, tickDelay);
 
       handles.push(handle);
 
-      accumulatedTick += step.duration * 20;
+      accumulatedTick += Math.max(2, step.duration * 20);
     });
 
     this.timeouts.set(id, handles);

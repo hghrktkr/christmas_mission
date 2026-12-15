@@ -16,6 +16,7 @@ import {
   watchTask,
 } from "@minecraft/core-build-tasks";
 import path from "path";
+import { copyChanged } from "./tools/copyChanged";
 
 // Setup env variables
 setupEnvironment(path.resolve(__dirname, ".env"));
@@ -62,12 +63,22 @@ task("clean", parallel("clean-local", "clean-collateral"));
 task("copyArtifacts", copyTask(copyTaskOptions));
 task("package", series("clean-collateral", "copyArtifacts"));
 
+// Minecraft Education can keep streamed audio open while the world is running.
+task("updateEducation", () => {
+  const root = getOrThrowFromProcess("CUSTOM_DEPLOYMENT_PATH");
+  const bp = path.join(root, "development_behavior_packs", projectName);
+  const rp = path.join(root, "development_resource_packs", projectName);
+  copyChanged(path.join(__dirname, "behavior_packs", projectName), bp);
+  copyChanged(path.join(__dirname, "dist", "scripts"), path.join(bp, "scripts"));
+  copyChanged(path.join(__dirname, "resource_packs", projectName), rp);
+});
+
 // Local Deploy used for deploying local changes directly to output via the bundler. It does a full build and package first just in case.
 task(
   "local-deploy",
   watchTask(
-    ["scripts/**/*.ts", "behavior_packs/**/*.{json,lang,png}", "resource_packs/**/*.{json,lang,png}"],
-    series("clean-local", "build", "package")
+    ["scripts/**/*.ts", "behavior_packs/**/*.{json,lang,png}", "resource_packs/**/*.{json,lang,png,ogg}"],
+    series("clean-local", "build", process.env.MINECRAFT_PRODUCT === "Custom" ? "updateEducation" : "package")
   )
 );
 

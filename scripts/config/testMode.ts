@@ -1,1 +1,1 @@
-export const isTestMode: boolean = true;
+export const isTestMode: boolean = false;

@@ -1,5 +1,3 @@
-import { GameLevel } from "./gameConfig";
-
 /**
  * ストーリーの進行状態
  */

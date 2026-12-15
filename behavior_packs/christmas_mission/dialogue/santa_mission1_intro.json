@@ -3,7 +3,7 @@
   "minecraft:npc_dialogue": {
     "scenes": [
       {
-        "scene_tag": "mission1_fireplace",
+        "scene_tag": "mission1_intro",
         "npc_name": {
           "rawtext": [
             {
@@ -14,10 +14,24 @@
         "text": {
           "rawtext": [
             {
-              "translate": "dialog.santa.mission1_fireplace.text"
+              "translate": "dialog.santa.mission1_intro.text"
             }
           ]
-        }
+        },
+        "buttons": [
+          {
+            "name": {
+              "rawtext": [
+                {
+                  "translate": "dialog.santa.ready"
+                }
+              ]
+            },
+            "commands": [
+              "/scriptevent edu:story ready_1"
+            ]
+          }
+        ]
       }
     ]
   }

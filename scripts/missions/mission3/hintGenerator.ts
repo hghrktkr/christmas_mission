@@ -1,3 +1,4 @@
+import { levelOneQuestion } from "./levelOne";
 import { system } from "@minecraft/server";
 import { GameLevel } from "../../config/gameConfig";
 import { Gift, hintConfig, HintCategory, HintContext, HintSettings, mission3Config } from "../../config/mission3Config";
@@ -26,6 +27,7 @@ export class HintGenerator {
    * レベルに応じた問題を生成する
    */
   public generate(lv: GameLevel, context: HintContext): Mission3Question | undefined {
+    if (lv === "lv1") return levelOneQuestion(context);
     const settings = mission3Config.rules[lv].hintSettings;
     const useOr = mission3Config.rules[lv].useOr;
     const useNot = mission3Config.rules[lv].useNot;
@@ -46,7 +48,7 @@ export class HintGenerator {
         .filter((gift) => this.evaluateGift(gift, hints, orIndexes))
         .map((gift) => gift.id);
 
-      // 正解数が1〜3個なら問題として採用
+      // 正解数が設定範囲内なら問題として採用
       if (correctGiftIds.length >= minCorrectGifts && correctGiftIds.length <= maxCorrectGifts) {
         return {
           hints,

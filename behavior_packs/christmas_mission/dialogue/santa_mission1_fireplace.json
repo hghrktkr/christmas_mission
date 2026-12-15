@@ -3,7 +3,7 @@
   "minecraft:npc_dialogue": {
     "scenes": [
       {
-        "scene_tag": "mission1_cleared",
+        "scene_tag": "mission1_fireplace",
         "npc_name": {
           "rawtext": [
             {
@@ -14,24 +14,10 @@
         "text": {
           "rawtext": [
             {
-              "translate": "dialog.santa.mission1_cleared.text"
+              "translate": "dialog.santa.mission1_fireplace.text"
             }
           ]
-        },
-        "buttons": [
-          {
-            "name": {
-              "rawtext": [
-                {
-                  "translate": "dialog.santa.mission1_cleared.button"
-                }
-              ]
-            },
-            "commands": [
-              "/dialogue change @s mission1_fireplace @initiator"
-            ]
-          }
-        ]
+        }
       }
     ]
   }

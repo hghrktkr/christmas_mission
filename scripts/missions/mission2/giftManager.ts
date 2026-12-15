@@ -1,6 +1,6 @@
 import { Dimension, Entity, system, world } from "@minecraft/server";
 import { GiftCondition, GiftData, GiftDefinition, Mission2Config } from "../../config/mission2Config";
-import { GameLevel, GiftType } from "../../config/gameConfig";
+import { GiftType } from "../../config/gameConfig";
 import { systemMessage } from "../../utils/message";
 
 // プレゼントの箱の管理
@@ -8,17 +8,26 @@ export class GiftManager {
   private currentGift?: GiftData;
   private checkId?: number;
 
-  /** レベルに応じてランダムな見た目のプレゼントをスポーンさせる */
-  public spawn(lv: GameLevel): GiftData {
-    const gifts = Mission2Config.gifts[lv];
+  private balance = 0;
+  private last?: boolean;
+  private streak = 0;
+  private bags: GiftDefinition[][] = [[], []];
 
-    if (gifts.length === 0) {
-      systemMessage(`[GiftManager spawn] レベル${lv}のプレゼント定義がありません`);
-      throw new Error("Gift definition is empty.");
-    }
+  // 左右の差は最大2問、同じ側の連続は最大3問。各側の候補を重複なしで抽選。
+  public draw(rule: GiftCondition): GiftDefinition {
+    const yes =
+      this.streak >= 3 ? !this.last : this.balance >= 2 ? false : this.balance <= -2 ? true : Math.random() < 0.5;
+    this.balance += yes ? 1 : -1;
+    this.streak = this.last === yes ? this.streak + 1 : 1;
+    this.last = yes;
+    const bag = this.bags[Number(yes)];
+    if (!bag.length) bag.push(...Mission2Config.gifts.filter((g) => this.evaluateCondition(g, rule) === yes));
+    if (!bag.length) throw new Error("No matching gift for sorting rule");
+    return bag.splice(Math.floor(Math.random() * bag.length), 1)[0];
+  }
 
-    const randomIndex = Math.floor(Math.random() * gifts.length);
-    const definition = gifts[randomIndex];
+  public spawn(rule: GiftCondition): GiftData {
+    const definition = this.draw(rule);
     const typeId = Mission2Config.giftEntityId;
     const dimension = world.getDimension(Mission2Config.dimensionId);
     const location = Mission2Config.presentationPosition;
@@ -125,6 +134,7 @@ export class GiftManager {
 
   /** スポーンしたプレゼントの行先を評価する */
   public evaluateCondition(gift: GiftDefinition, condition: GiftCondition): boolean {
+    if ("not" in condition) return !this.evaluateCondition(gift, condition.not);
     // 単一条件
     if ("wrappingColor" in condition) {
       return gift.wrappingColor === condition.wrappingColor;

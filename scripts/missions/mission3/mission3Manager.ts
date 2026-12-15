@@ -1,3 +1,7 @@
+import { missionCoordinates } from "../../managers/worldSettings";
+import { playBgm, stopBeforeMission } from "../../utils/music";
+import { isStopping } from "../../managers/recovery";
+import { removeHint } from "./hintItem";
 import {
   ItemLockMode,
   ItemStack,
@@ -69,9 +73,13 @@ export class Mission3Manager {
   }
 
   public async runGame(player: Player): Promise<void> {
+    const previousCoordinates = world.gameRules.showCoordinates;
     try {
+      missionCoordinates(true);
+      player.teleport(mission3Config.start);
       await this.play(player);
     } finally {
+      missionCoordinates(previousCoordinates);
       this.isRunning = false;
       setActionBar(player, "");
       this.reset(player);
@@ -111,6 +119,9 @@ export class Mission3Manager {
     // this.showQuestion();
 
     broadcastTitle("§6ゲームスタート！", "ヒントにあうプレゼントをぜんぶみつけよう！");
+    await stopBeforeMission(player);
+    if (isStopping() || !player.isValid) return;
+    playBgm(player, "edu.mission3_bgm");
     player.playSound("edu.gong_start");
     this.startListeningOnUse();
     this.startListeningOnInteract();
@@ -130,6 +141,7 @@ export class Mission3Manager {
       this.wake = resolve;
     });
     while (this.isRunning) {
+      if (isStopping()) return;
       if (!player.isValid) return;
       const elapsed = this.getElapsedTime();
       const timeLimit = mission3Config.rules[this.lv].timeLimitSeconds;
@@ -150,10 +162,11 @@ export class Mission3Manager {
       systemMessage(`remaining: ${remaining}`);
       await Promise.race([system.waitTicks(20), finished]);
     }
+    if (isStopping()) return;
     if (this.failure) throw this.failure;
     if (player.isValid) {
       if (this.isCleared) this.onClear?.();
-      await this.endGame(player);
+      if (!isStopping()) await this.endGame(player);
     }
   }
 
@@ -282,10 +295,11 @@ export class Mission3Manager {
   }
 
   private async endGame(player: Player): Promise<void> {
+    player.stopMusic();
     this.stopListeningOnInteract();
     this.stopListeningOnUse();
     if (this.hintOpen) uiManager.closeAllForms(player);
-    this.removeItem(player);
+    removeHint(player);
 
     if (this.isCleared) {
       await system.waitTicks(20);
@@ -299,16 +313,6 @@ export class Mission3Manager {
     }
     await system.waitTicks(60);
     if (player.isValid) await this.showResult(player);
-  }
-
-  private removeItem(player: Player): void {
-    // 持っているアイテムを削除
-    if (!player.isValid) return;
-    const inventory = player.getComponent("minecraft:inventory")?.container;
-    if (!inventory) return;
-    for (let slot = 0; slot < inventory.size; slot++) {
-      if (inventory.getItem(slot)?.typeId === "edu:hint") inventory.setItem(slot);
-    }
   }
 
   /** ヒント表示（アイテム使用時用） */
@@ -419,7 +423,7 @@ export class Mission3Manager {
       try {
         this.landmarkManager.removeLandmarks();
       } finally {
-        this.removeItem(player);
+        removeHint(player);
       }
     }
     this.failure = undefined;

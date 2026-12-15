@@ -2,6 +2,7 @@ import minecraftLinting from "eslint-plugin-minecraft-linting";
 import tsParser from "@typescript-eslint/parser";
 
 export default [
+  { ignores: ["lib/**", "dist/**"] },
   {
     files: ["scripts/**/*.ts"],
     languageOptions: {
