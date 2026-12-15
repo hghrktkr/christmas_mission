@@ -6,6 +6,7 @@ export type SortingDestination = "true" | "false";
 
 // 出題条件
 export type GiftCondition =
+  | { not: GiftCondition }
   | { wrappingColor: WrappingColor }
   | { ribbonColor: RibbonColor }
   | {
@@ -31,6 +32,22 @@ export interface MoveTarget {
   destination: Vector3;
 }
 
+const colors = ["blue", "green", "red", "yellow"] as const;
+const gifts: GiftDefinition[] = colors.flatMap((wrappingColor) =>
+  colors
+    .filter((c) => c !== wrappingColor)
+    .map((ribbonColor) => ({ id: wrappingColor + "-" + ribbonColor, wrappingColor, ribbonColor }))
+);
+const pairs = gifts.map(({ wrappingColor, ribbonColor }) => ({ wrappingColor, ribbonColor }));
+function compound(operator: "AND" | "OR", negate?: "wrapping" | "ribbon"): GiftCondition[] {
+  return pairs.map(({ wrappingColor, ribbonColor }) => ({
+    operator,
+    conditions: [
+      negate === "wrapping" ? { not: { wrappingColor } } : { wrappingColor },
+      negate === "ribbon" ? { not: { ribbonColor } } : { ribbonColor },
+    ],
+  }));
+}
 export const Mission2Config = {
   dimensionId: "overworld",
 
@@ -67,36 +84,18 @@ export const Mission2Config = {
     },
   } satisfies Record<SortingDestination, { button: Vector3; drop: Vector3 }>,
 
-  // レベルごとの出題条件
   rules: {
-    // Lv.1：単一条件
-    lv1: [{ wrappingColor: "red" }, { wrappingColor: "blue" }, { ribbonColor: "yellow" }, { ribbonColor: "green" }],
-
-    // Lv.2：AND条件
-    lv2: [
-      {
-        operator: "AND",
-        conditions: [{ wrappingColor: "red" }, { ribbonColor: "yellow" }],
-      },
-      {
-        operator: "AND",
-        conditions: [{ wrappingColor: "blue" }, { ribbonColor: "green" }],
-      },
-    ],
-
-    // Lv.3：AND / OR条件
+    lv1: colors.flatMap<GiftCondition>((color) => [{ wrappingColor: color }, { ribbonColor: color }]),
+    lv2: compound("AND"),
     lv3: [
-      {
-        operator: "OR",
-        conditions: [{ wrappingColor: "red" }, { ribbonColor: "yellow" }],
-      },
-      {
-        operator: "AND",
-        conditions: [{ wrappingColor: "blue" }, { ribbonColor: "green" }],
-      },
+      ...compound("AND"),
+      ...compound("OR"),
+      ...compound("AND", "wrapping"),
+      ...compound("OR", "ribbon"),
+      ...compound("AND", "ribbon"),
+      ...compound("OR", "wrapping"),
     ],
   } satisfies Record<GameLevel, GiftCondition[]>,
-
   // クリア基準
   result: {
     lv1: {
@@ -115,60 +114,5 @@ export const Mission2Config = {
     }
   >,
 
-  // 動作確認用の仮データ
-  gifts: {
-    lv1: [
-      {
-        id: "red-yellow",
-        wrappingColor: "red",
-        ribbonColor: "yellow",
-      },
-      {
-        id: "blue-yellow",
-        wrappingColor: "blue",
-        ribbonColor: "yellow",
-      },
-      {
-        id: "yellow-red",
-        wrappingColor: "blue",
-        ribbonColor: "red",
-      },
-    ],
-
-    lv2: [
-      {
-        id: "red-yellow",
-        wrappingColor: "red",
-        ribbonColor: "yellow",
-      },
-      {
-        id: "blue-yellow",
-        wrappingColor: "blue",
-        ribbonColor: "yellow",
-      },
-      {
-        id: "yellow-red",
-        wrappingColor: "blue",
-        ribbonColor: "red",
-      },
-    ],
-
-    lv3: [
-      {
-        id: "red-yellow",
-        wrappingColor: "red",
-        ribbonColor: "yellow",
-      },
-      {
-        id: "blue-yellow",
-        wrappingColor: "blue",
-        ribbonColor: "yellow",
-      },
-      {
-        id: "yellow-red",
-        wrappingColor: "blue",
-        ribbonColor: "red",
-      },
-    ],
-  } satisfies Record<GameLevel, GiftDefinition[]>,
+  gifts,
 };

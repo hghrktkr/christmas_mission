@@ -1,3 +1,4 @@
+import { isStopping } from "../../managers/recovery";
 import { Player, system } from "@minecraft/server";
 import { GiftCondition, GiftDefinition, Mission2Config, SortingDestination } from "../../config/mission2Config";
 import { broadcastChat, broadcastTitle, setActionBar, systemMessage } from "../../utils/message";
@@ -7,6 +8,8 @@ import { SortingManager, SortingResult } from "./sortingManager";
 import { GameLevel, WrappingColor, RibbonColor } from "../../config/gameConfig";
 import { ActionFormData } from "@minecraft/server-ui";
 
+// ワールドを開いている間は同じレベルの全条件を一巡させる。
+const remaining: Record<GameLevel, GiftCondition[]> = { lv1: [], lv2: [], lv3: [] };
 // ミッション2の統括管理
 export class Mission2Manager {
   private sortingManager: SortingManager;
@@ -57,6 +60,7 @@ export class Mission2Manager {
     this.currentRule = this.selectRandomRule();
 
     await this.ruleExplanation(player);
+    if (isStopping()) return;
     if (!player.isValid) return;
 
     broadcastTitle(
@@ -76,6 +80,7 @@ export class Mission2Manager {
     this.set(player);
 
     while (this.isRunning) {
+      if (isStopping()) return;
       if (this.failure) throw this.failure;
       if (!player.isValid) return;
       const elapsed = this.getElapsedTime();
@@ -88,7 +93,7 @@ export class Mission2Manager {
       await system.waitTicks(20);
     }
 
-    await this.endGame(player);
+    if (!isStopping()) await this.endGame(player);
   }
 
   /** 終了処理 */
@@ -184,6 +189,7 @@ export class Mission2Manager {
 
   /** 条件式を子ども向けの説明文に変換 */
   private getRuleDescription(condition: GiftCondition): string {
+    if ("not" in condition) return this.getRuleDescription(condition.not) + "ではない";
     if ("wrappingColor" in condition) {
       return `ラッピングが${this.getColorName(condition.wrappingColor)}`;
     }
@@ -231,15 +237,14 @@ export class Mission2Manager {
 
     this.craneManager.spawn();
 
-    const currentGift = this.giftManager.spawn(this.lv);
-    this.sortingManager.setCurrentGiftData(currentGift.definition);
-
     // 正解の判定
     if (!this.currentRule) {
       systemMessage("[Mission2Manager set] 出題条件が設定されていません");
       throw new Error("[Mission2Manager set] 出題条件が設定されていません");
     }
 
+    const currentGift = this.giftManager.spawn(this.currentRule);
+    this.sortingManager.setCurrentGiftData(currentGift.definition);
     // 正解となる袋がどちらか判定
     const isTrue = this.giftManager.evaluateCondition(currentGift.definition, this.currentRule);
 
@@ -251,16 +256,9 @@ export class Mission2Manager {
 
   /** ゲームの正解判定ルールをランダムに選択する */
   private selectRandomRule(): GiftCondition {
-    const rules = Mission2Config.rules[this.lv];
-
-    if (rules.length === 0) {
-      systemMessage(`[Mission2Manager selectRandomRule] Lv.${this.lv} の出題条件が設定されていません。`);
-      throw new Error(`[Mission2Manager selectRandomRule] Lv.${this.lv} の出題条件が設定されていません。`);
-    }
-
-    const index = Math.floor(Math.random() * rules.length);
-
-    return rules[index];
+    const rules = remaining[this.lv];
+    if (!rules.length) rules.push(...Mission2Config.rules[this.lv]);
+    return rules.splice(Math.floor(Math.random() * rules.length), 1)[0];
   }
 
   // CraneManagerへわたす処理

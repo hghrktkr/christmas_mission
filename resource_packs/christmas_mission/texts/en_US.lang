@@ -14,49 +14,59 @@ tile.edu:snowman.name=Snowman
 tile.edu:snowman_blink.name=Blinking Snowman
 tile.edu:stuffed_bear.name=Teddy Bear
 tile.edu:stuffed_bear_blink.name=Blinking Teddy Bear
+
 entity.edu:christmas_tree_red.name=Red Christmas Tree
-item.spawn_egg.entity.edu:christmas_tree_red.name=Red Christmas Tree Spawn Egg
 entity.edu:crane.name=Crane
-item.spawn_egg.entity.edu:crane.name=Crane Spawn Egg
 entity.edu:gift_box.name=Gift Box
-item.spawn_egg.entity.edu:gift_box.name=Gift Box Spawn Egg
-entity.edu:santa_claus_red.name=Santa Claus
-item.spawn_egg.entity.edu:santa_claus_red.name=Santa Claus Spawn Egg
+entity.edu:santa_claus_red.name=Santa Claus in Red
 entity.edu:snowman.name=Snowman
-item.spawn_egg.entity.edu:snowman.name=Snowman Spawn Egg
 entity.edu:stuffed_bear.name=Teddy Bear
-item.spawn_egg.entity.edu:stuffed_bear.name=Teddy Bear Spawn Egg
+
 item.edu:hint.name=Hint
 item.edu:hint=Hint
+
 ## Santa Claus
 dialog.santa.name=サンタクロース
+
 ## opening
 dialog.santa.opening.text=おお、よく きてくれたね！ わしは サンタクロースじゃ。もうすぐ クリスマスだというのに、まだ じゅんびが おわっておらんのじゃ。せかいじゅうの こどもたちが たのしみに まっておる。どうじゃ？ わしの おてつだいを してくれんか？
 dialog.santa.opening.button=もちろん！
+
 ## mission1_intro
-dialog.santa.mission1_intro.text=ありがとう！ まずは、プレゼントこうじょうへ いきたいのじゃが、こまったことが あってな。この いえの まほうの だんろは、クリスマスツリーの ちからで うごくのじゃ。ところが、ツリーを つくる きかいが こわれてしまったんじゃ。おくの へやにある きかいを なおしてくれんか？
+dialog.santa.mission1_intro.text=ありがとう！ まずは、プレゼントこうじょうへ いきたいのじゃが、こまったことが あってな。この いえの まほうの だんろは、クリスマスツリーの ちからで うごくのじゃ。ところが、ツリーを つくる きかいが こわれてしまったんじゃ。この へやの きかいを なおしてくれんか？
+
 ## mission1
-dialog.santa.mission1.text=クリスマスツリーを つくる きかいは、おくの へやに あるぞ。きかいの しじを よく みるのじゃ。きみなら きっと なおせるはずじゃ！
+dialog.santa.mission1.text=クリスマスツリーを つくる きかいは、すぐ そばに あるぞ。きかいの しじを よく みるのじゃ。きみなら きっと なおせるはずじゃ！
+
 ## mission1_cleared
 dialog.santa.mission1_cleared.text=おお！ みごとじゃ！ きかいが なおったようじゃな。いえの そとを みてごらん。きみが つくってくれた クリスマスツリーが あるはずじゃ！
 dialog.santa.mission1_cleared.button=みに いこう！
+
 ## mission1_fireplace
 dialog.santa.mission1_fireplace.text=あの ツリーの おかげで、だんろに まほうの ちからが やどったぞ！ さあ、だんろの なかに はいってごらん。プレゼントこうじょうへ つれていって くれるぞ！
+
 ## mission2_intro
 dialog.santa.mission2_intro.text=ぶじに ついたようじゃな！ ここは プレゼントこうじょうじゃ。こどもたちに とどける プレゼントが たくさん あるぞ。じゃが、まだ しわけが おわっておらんのじゃ。しわけロボットを つかって、プレゼントを ただしく しわけてくれんか？
+
 ## mission2
 dialog.santa.mission2.text=プレゼントの つつみがみや リボンの いろを よく みるんじゃぞ。しわけの ルールを よく たしかめてな。こどもたちに プレゼントが ちゃんと とどくよう、たのんだぞ！
+
 ## mission2_cleared
 dialog.santa.mission2_cleared.text=いやあ、たすかったぞ！ これで プレゼントの じゅんびが ずいぶん すすんだわい。じゃが、あと ひとつだけ おねがいが あるんじゃ。つぎは わしの いえの 2かいへ むかっておくれ。さいごの おしごとを おねがいするぞ！
+
 ## mission3_intro
-dialog.santa.mission3_intro.text=ここには、たくさんの プレゼントが しまってあるぞ。ところが、いま ひつような プレゼントが どこにあるのか わからなくなってしまってな。のこっているのは、いくつかの てがかりだけじゃ。てがかりを よく かんがえて、ひつような プレゼントを ぜんぶ みつけてくれんか？
+dialog.santa.mission3_intro.text=この へやに、たくさんの プレゼントが しまってあるぞ。ところが、いま ひつような プレゼントが どこにあるのか わからなくなってしまってな。のこっているのは、いくつかの てがかりだけじゃ。てがかりを よく かんがえて、ひつような プレゼントを ぜんぶ みつけてくれんか？
+
 ## mission3
 dialog.santa.mission3.text=てがかりは、ひとつひとつ よく たしかめるんじゃぞ。プレゼントの いろや おいてある ばしょに ちゅうもくじゃ。よく かんがえれば、きっと みつかるはずじゃ！
+
 ## mission3_cleared
 dialog.santa.mission3_cleared.text=おお、ぜんぶ みつけてくれたのか！ ほんとうに みごとじゃ！ これで クリスマスに ひつような ものが すべて そろったぞ。きみが てつだってくれた おかげじゃ。ほんとうに ありがとう！
 dialog.santa.mission3_cleared.button=おてつだい かんりょう！
+
 ## ending
 dialog.santa.ending.text=きみの おかげで、クリスマスの じゅんびは ばっちりじゃ！ むずかしい おしごとも、よく かんがえて さいごまで やりとげてくれたな。きみは もう りっぱな サンタクロースの じょしゅじゃ！ さあ、わしも せかいじゅうの こどもたちに プレゼントを とどけに いくとしよう。メリークリスマス！
+
 ## Common buttons
 dialog.button.next=つぎへ
 dialog.button.accept=まかせて！
@@ -64,29 +74,44 @@ dialog.button.start=ちょうせんする！
 dialog.button.retry=もういちど ちょうせんする！
 dialog.button.close=とじる
 dialog.button.ok=わかった！
+
 ## Mission 1
 title.story.mission1_cleared=§aミッション クリア！
 subtitle.story.mission1_cleared=クリスマスツリーが かんせいした！
 message.story.mission1_cleared=§aクリスマスツリーの きかいが なおった！
 message.story.tree_completed=§aいえの そとに クリスマスツリーが できた！
 message.story.tree_check=§eいえの そとを みに いこう！
+
 ## Fireplace
 message.story.fireplace_locked=§cだんろには まだ まほうの ちからが ないようだ。
 message.story.fireplace_unlocked=§6だんろに まほうの ちからが やどった！
 message.story.fireplace=§6ふしぎな ちからに つつまれていく……
+
 ## Mission 2
 title.story.mission2_arrival=§6プレゼントこうじょう
 subtitle.story.mission2_arrival=ミッション2
 message.story.mission2_arrival=§eプレゼントこうじょうに ついた！
+title.story.mission2_cleared=§aミッション クリア！
+subtitle.story.mission2_cleared=ツリーに オーナメントが ついたよ！
 message.story.mission2_cleared=§aプレゼントの しわけが おわった！
 message.story.mission2_return=§eサンタクロースの いえに もどろう！
-message.story.stairs_unlocked=§e2かいへ つづく かいだんが つかえるように なった！
+message.story.upstairs=§e2かいの へやで プレゼントを さがそう！
+
 ## Mission 3
 message.story.mission3_arrival=§eプレゼントが おいてある へやに ついた！
 message.story.mission3_cleared=§aひつような プレゼントが ぜんぶ みつかった！
+
 ## Restore
 message.story.mission_restored=§eミッションを はじめから やりなおせるよ。
+
 ## Ending
 message.story.all_cleared=§6クリスマスの じゅんびが おわった！
 title.story.ending=§6メリークリスマス！
 subtitle.story.ending=§fクリスマスだいさくせん だいせいこう！
+
+dialog.santa.moving.text=ほっほっほ！ いま あんないして おるぞ。ついたら また はなしかけておくれ！
+message.story.follow=§eサンタクロースに ついていこう！
+message.story.factory_wait=§eこうじょうで サンタクロースに はなしかけよう！
+message.story.find_upstairs=§e2かいで サンタクロースに はなしかけよう！
+title.story.return=§6サンタクロースの いえ
+subtitle.story.return=§f2かいで サンタクロースが まっているよ！
