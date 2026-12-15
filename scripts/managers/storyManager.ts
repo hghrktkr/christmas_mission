@@ -51,6 +51,8 @@ function prepareDialogue(state: S) {
   const data = { type: santaType, name: "サンタクロース", dim, pos };
   const npc = NpcManager.get(data) ?? dim.getEntities({ type: santaType })[0] ?? NpcManager.spawn(data);
   npc.nameTag = data.name;
+  // 歩行中にワールドを閉じた場合も、再配置時に待機状態へ戻す。
+  npc.setProperty("edu:is_walking", false);
   npc.teleport(pos, { rotation: { x: 0, y: santaYaw } });
   const scene = state.toLowerCase().replace("mission_", "mission");
   if (!NpcManager.changeDialogue(npc, scene)) throw new Error("Santa dialogue: " + scene);

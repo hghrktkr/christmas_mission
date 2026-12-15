@@ -98,8 +98,14 @@ export async function playRoute(player: Player, route: keyof typeof santaRoutes,
     if (!continuing()) return;
     player.sendMessage({ translate: "message.story.follow" });
     setActionBar(player, "§eサンタクロースに ついていこう！");
-    for (let i = 1; i < points.length; i++) {
-      if (!(await entityWalk(npc, points[i - 1], points[i], continuing))) return;
+    // 経由点で歩行アニメーションが途切れないよう、経路全体で切り替える。
+    npc.setProperty("edu:is_walking", true);
+    try {
+      for (let i = 1; i < points.length; i++) {
+        if (!(await entityWalk(npc, points[i - 1], points[i], continuing))) return;
+      }
+    } finally {
+      if (npc.isValid) npc.setProperty("edu:is_walking", false);
     }
   } catch (error) {
     console.warn("[Santa route] " + String(error));

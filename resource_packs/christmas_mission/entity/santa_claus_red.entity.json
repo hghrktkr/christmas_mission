@@ -12,6 +12,12 @@
       "geometry": {
         "default": "geometry.santa_claus"
       },
+      "animations": {
+        "walk": "animation.santa_claus.move"
+      },
+      "scripts": {
+        "animate": [{ "walk": "query.property('edu:is_walking')" }]
+      },
       "render_controllers": ["controller.render.default"]
     }
   }
