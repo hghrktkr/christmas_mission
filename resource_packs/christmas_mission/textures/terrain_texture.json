@@ -21,36 +21,6 @@
     },
     "stuffed_bear_blink": {
       "textures": "textures/blocks/stuffed_bear_blink"
-    },
-    "number_0": {
-      "textures": "textures/blocks/number_0"
-    },
-    "number_9": {
-      "textures": "textures/blocks/number_9"
-    },
-    "number_8": {
-      "textures": "textures/blocks/number_8"
-    },
-    "number_7": {
-      "textures": "textures/blocks/number_7"
-    },
-    "number_6": {
-      "textures": "textures/blocks/number_6"
-    },
-    "number_5": {
-      "textures": "textures/blocks/number_5"
-    },
-    "number_4": {
-      "textures": "textures/blocks/number_4"
-    },
-    "number_3": {
-      "textures": "textures/blocks/number_3"
-    },
-    "number_2": {
-      "textures": "textures/blocks/number_2"
-    },
-    "number_1": {
-      "textures": "textures/blocks/number_1"
     }
   }
 }
