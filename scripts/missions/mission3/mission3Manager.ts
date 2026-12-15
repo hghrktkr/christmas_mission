@@ -1,4 +1,5 @@
-import { playBgm } from "../../utils/music";
+import { missionCoordinates } from "../../managers/worldSettings";
+import { playBgm, stopBeforeMission } from "../../utils/music";
 import { isStopping } from "../../managers/recovery";
 import { removeHint } from "./hintItem";
 import {
@@ -72,10 +73,13 @@ export class Mission3Manager {
   }
 
   public async runGame(player: Player): Promise<void> {
+    const previousCoordinates = world.gameRules.showCoordinates;
     try {
+      missionCoordinates(true);
       player.teleport(mission3Config.start);
       await this.play(player);
     } finally {
+      missionCoordinates(previousCoordinates);
       this.isRunning = false;
       setActionBar(player, "");
       this.reset(player);
@@ -115,6 +119,8 @@ export class Mission3Manager {
     // this.showQuestion();
 
     broadcastTitle("§6ゲームスタート！", "ヒントにあうプレゼントをぜんぶみつけよう！");
+    await stopBeforeMission(player);
+    if (isStopping() || !player.isValid) return;
     playBgm(player, "edu.mission3_bgm");
     player.playSound("edu.gong_start");
     this.startListeningOnUse();

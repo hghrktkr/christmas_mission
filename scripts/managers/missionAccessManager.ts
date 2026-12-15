@@ -2,7 +2,7 @@ import { playBgm } from "../utils/music";
 import { playRoute } from "./storyEffectManager";
 import { syncTree } from "./treeManager";
 import { ACTIVITY, setCheckpoint, restoreStage, isStopping } from "./recovery";
-import { BlockVolume, LocationInUnloadedChunkError, Player, Vector3, world, system } from "@minecraft/server";
+import { LocationInUnloadedChunkError, Player, Vector3, world, system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { canStart, guide, arrived, ids, levels, load } from "./storyManager";
 import { setActionBar } from "../utils/message";
@@ -65,9 +65,14 @@ export async function chooseMission(player: Player, id: MissionId): Promise<void
         player.sendMessage({ translate: "message.story.mission3_cleared" });
       } else {
         const current = load(player);
-        const ready = syncTree(current);
+
         openNearby(player, current);
-        await playRoute(player, id, ready);
+        try {
+          await playRoute(player, id, () => syncTree(current));
+        } finally {
+          // カメラ中断時もクリア済みの外観を反映する。
+          syncTree(current);
+        }
         if (player.isValid && !isStopping())
           player.sendMessage({
             translate: id === "mission1" ? "message.story.factory_wait" : "message.story.mission2_return",
@@ -89,30 +94,46 @@ function contains([a, b]: Area, p: Vector3): boolean {
 // 離れた暖炉はチャンクが読み込まれた時に開く。1人用ワールドで開放状態は永続。
 const opened = new Set<MissionId>();
 function openNearby(player: Player, data: StoryProgress): void {
+  const unlocked = isMissionCleared(data.missions.mission1);
   for (const id of routes) {
     const key = "edu:relock_" + id;
-    const unlocked = isMissionCleared(data.missions[id]);
     if (opened.has(id) || (!unlocked && !world.getDynamicProperty(key))) continue;
     const { bars } = fireplaces[id];
     const dim = player.dimension;
     try {
-      if (!bars.every((pos) => dim.getBlock(pos))) continue;
+      const [a, b] = bars;
+      const blocks = [];
+      for (let x = a.x; x <= b.x; x++)
+        for (let y = a.y; y <= b.y; y++)
+          for (let z = a.z; z <= b.z; z++) {
+            blocks.push(dim.getBlock({ x, y, z }));
+          }
+      if (blocks.some((block) => !block)) continue;
+      // リセット時にも各マスの素材・酸化段階・錆止めを維持する。
+      const materialKey = "edu:bars_" + id;
+      const saved = world.getDynamicProperty(materialKey);
+      const types: string[] = typeof saved === "string" ? JSON.parse(saved) : [];
+      const isBar = (type: string) =>
+        /^minecraft:(iron|(?:waxed_)?(?:(?:exposed|weathered|oxidized)_)?copper)_bars$/.test(type);
+      if (unlocked) {
+        blocks.forEach((block, i) => {
+          if (block && isBar(block.typeId)) types[i] = block.typeId;
+        });
+        if (types.length) world.setDynamicProperty(materialKey, JSON.stringify(types));
+        for (const block of blocks) if (block && isBar(block.typeId)) block.setType("minecraft:air");
+        if (blocks.some((block) => block && isBar(block.typeId))) continue;
+        opened.add(id);
+      } else {
+        blocks.forEach((block, i) => {
+          if (block?.typeId === "minecraft:air")
+            block.setType(types[i] ?? (id === "mission1" ? "minecraft:copper_bars" : "minecraft:iron_bars"));
+        });
+      }
+      world.setDynamicProperty(key, undefined);
     } catch (error) {
       if (error instanceof LocationInUnloadedChunkError) continue;
       throw error;
     }
-    if (!unlocked) {
-      dim.fillBlocks(new BlockVolume(...bars), "minecraft:iron_bars", {
-        blockFilter: { includeTypes: ["minecraft:air"] },
-      });
-      world.setDynamicProperty(key, undefined);
-      continue;
-    }
-    world.setDynamicProperty(key, undefined);
-    dim.fillBlocks(new BlockVolume(...bars), "minecraft:air", {
-      blockFilter: { includeTypes: ["minecraft:iron_bars"] },
-    });
-    opened.add(id);
   }
 }
 
@@ -146,7 +167,7 @@ export function watchFireplaces(isBusy: () => boolean): void {
       if (player.getDynamicProperty(STORY_PROGRESS_PROPERTY) === undefined) return;
       const data = load(player);
       openNearby(player, data);
-      if (!id || !entered || !opened.has(id) || !isMissionCleared(data.missions[id])) return;
+      if (!id || !entered || !opened.has(id) || !isMissionCleared(data.missions.mission1)) return;
       const { destination, arrivalYaw } = fireplaces[id];
       moving = true;
       player.setDynamicProperty(ACTIVITY, "fireplace");

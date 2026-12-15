@@ -75,7 +75,7 @@ export const mission3Config = {
 
       useOr: false,
       useNot: false,
-      minCorrectGifts: 1,
+      minCorrectGifts: 3,
       maxCorrectGifts: 3,
 
       scoreConfig: {

@@ -1,0 +1,26 @@
+{
+    "commands" : {
+		"hiddenFromPlayer" : ["fill", "setblock", "kill", "ability", "gamerule", "gamemode", "time", "enchant", "codebuilder", "execute", "tp", "teleport", "give", "clear", "effect", "summon", "replaceitem",
+      "clone", "structure", "locate", "spreadplayers",
+      "setworldspawn", "spawnpoint",
+      "weather", "difficulty",
+      "xp", "experience",
+      "function",
+      "tag", "scoreboard",
+      "event", "ride",
+      "camera", "camerashake",
+      "playanimation", "playeffect", "particle",
+      "music", "stopsound", "playsound",
+      "say", "tell", "tellraw", "me",
+      "inputpermission", "wsserver", "wsconnect",
+      "immutableworld",
+      "alwaysday", "daylock",
+      "fog",
+      "script",
+      "loot",
+      "damage",
+      "dialogue",
+      "hud"],
+		"hiddenFromAutomation": ["!setblock","!agent","!replaceitem","!give","!execute"]
+	}
+}

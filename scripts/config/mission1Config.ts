@@ -61,9 +61,9 @@ export const mission1Config: Record<GameLevel, Mission1Data> = {
     stageOffset: { x: 9, y: 0, z: 9 },
 
     rule: {
-      requiredSurvivals: 7,
+      requiredSurvivals: 5,
       maxDeaths: 3,
-      timeLimitSeconds: 5,
+      timeLimitSeconds: 15,
       randomRotate: true,
     },
   },
@@ -80,9 +80,9 @@ export const mission1Config: Record<GameLevel, Mission1Data> = {
     },
 
     rule: {
-      requiredSurvivals: 9,
+      requiredSurvivals: 5,
       maxDeaths: 3,
-      timeLimitSeconds: 10,
+      timeLimitSeconds: 20,
       randomRotate: true,
     },
   },

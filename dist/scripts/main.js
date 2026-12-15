@@ -1,92 +1,24 @@
-// scripts/main.ts
-import { Player as Player10, system as system12, world as world11 } from "@minecraft/server";
-
-// scripts/managers/missionAccessManager.ts
-import { BlockVolume as BlockVolume3, LocationInUnloadedChunkError as LocationInUnloadedChunkError2, world as world10, system as system11 } from "@minecraft/server";
-import { ActionFormData as ActionFormData3 } from "@minecraft/server-ui";
-
-// scripts/utils/teleport.ts
-import { InputPermissionCategory, system } from "@minecraft/server";
-
-// node_modules/@minecraft/math/lib/src/general/colorUtils.js
-var Colors = {
-  Black: { red: 29 / 255, green: 29 / 255, blue: 33 / 255, alpha: 1 },
-  Blue: { red: 60 / 255, green: 68 / 255, blue: 170 / 255, alpha: 1 },
-  Brown: { red: 131 / 255, green: 84 / 255, blue: 50 / 255, alpha: 1 },
-  Cyan: { red: 22 / 255, green: 156 / 255, blue: 156 / 255, alpha: 1 },
-  Gray: { red: 71 / 255, green: 79 / 255, blue: 82 / 255, alpha: 1 },
-  Green: { red: 94 / 255, green: 124 / 255, blue: 22 / 255, alpha: 1 },
-  LightBlue: { red: 58 / 255, green: 179 / 255, blue: 218 / 255, alpha: 1 },
-  Lime: { red: 128 / 255, green: 199 / 255, blue: 31 / 255, alpha: 1 },
-  Magenta: { red: 199 / 255, green: 78 / 255, blue: 189 / 255, alpha: 1 },
-  Orange: { red: 249 / 255, green: 128 / 255, blue: 29 / 255, alpha: 1 },
-  Pink: { red: 243 / 255, green: 139 / 255, blue: 170 / 255, alpha: 1 },
-  Purple: { red: 137 / 255, green: 50 / 255, blue: 184 / 255, alpha: 1 },
-  Red: { red: 176 / 255, green: 46 / 255, blue: 38 / 255, alpha: 1 },
-  Silver: { red: 157 / 255, green: 157 / 255, blue: 151 / 255, alpha: 1 },
-  White: { red: 240 / 255, green: 240 / 255, blue: 240 / 255, alpha: 1 },
-  Yellow: { red: 254 / 255, green: 216 / 255, blue: 61 / 255, alpha: 1 },
-  PureWhite: { red: 1, green: 1, blue: 1, alpha: 1 },
-  PureBlack: { red: 0, green: 0, blue: 0, alpha: 1 },
-  PureRed: { red: 1, green: 0, blue: 0, alpha: 1 },
-  PureGreen: { red: 0, green: 1, blue: 0, alpha: 1 },
-  PureBlue: { red: 0, green: 0, blue: 1, alpha: 1 },
-  Transparent: { red: 0, green: 0, blue: 0, alpha: 0 }
-};
-
-// node_modules/@minecraft/math/lib/src/aabb/coreHelpers.js
-import { BlockVolume } from "@minecraft/server";
-
-// scripts/utils/teleport.ts
-var isTeleporting = /* @__PURE__ */ new Set();
-async function fadeTp(player, loc, fadeTick = 10, holdTick = 20) {
-  if (isTeleporting.has(player.id)) return;
-  isTeleporting.add(player.id);
+// scripts/utils/music.ts
+import { system } from "@minecraft/server";
+function playBgm(player, track) {
+  if (!player.isValid) return;
   try {
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, false);
-    player.camera.fade();
-    await system.waitTicks(fadeTick + holdTick / 2);
-    if (!player.isValid) throw new Error("Player left");
-    const success = player.tryTeleport(loc);
-    if (!success) {
-      throw new Error("\u30C6\u30EC\u30DD\u30FC\u30C8\u306B\u5931\u6557\u3057\u307E\u3057\u305F");
-    }
-    await system.waitTicks(fadeTick + holdTick / 2);
-    if (!player.isValid) throw new Error("Player left");
-  } finally {
-    isTeleporting.delete(player.id);
-    if (player.isValid) {
-      player.camera.clear();
-      player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
-      player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, true);
-    }
+    player.playMusic(track, { loop: true, fade: 0 });
+  } catch (error) {
+    console.warn("[BGM] " + track + " " + String(error));
   }
 }
-
-// scripts/config/missionAccess.ts
-var startButtons = {
-  mission1: { x: 5, y: 1, z: -4 },
-  mission2: { x: -789, y: 34, z: 754 },
-  mission3: { x: 10, y: 1, z: 28 }
-};
-var fireplaces = {
-  mission1: {
-    bars: [
-      { x: -795, y: 71, z: 752 },
-      { x: -795, y: 72, z: 755 }
-    ],
-    destination: { x: -785.5, y: 33, z: 758 },
-    arrivalYaw: 180
-  },
-  mission2: {
-    bars: [
-      { x: -786, y: 31, z: 743 },
-      { x: -785, y: 32, z: 743 }
-    ],
-    destination: { x: -798, y: 71, z: 754.5 }
+async function stopBeforeMission(player) {
+  try {
+    if (!player.runCommand("music stop 0").successCount) player.stopMusic();
+  } catch {
+    player.stopMusic();
   }
-};
+  await system.waitTicks(5);
+}
+
+// scripts/managers/storyEffectManager.ts
+import { InputPermissionCategory as InputPermissionCategory3, system as system5, world as world3 } from "@minecraft/server";
 
 // scripts/config/storyConfig.ts
 var StoryState = /* @__PURE__ */ ((StoryState2) => {
@@ -121,20 +53,39 @@ function isMissionCleared(clearData) {
   return clearData.lv1;
 }
 
-// scripts/missions/mission1/mission1StageManager.ts
-import {
-  EntityDamageCause,
-  InputPermissionCategory as InputPermissionCategory2,
-  system as system4,
-  world as world3
-} from "@minecraft/server";
+// scripts/config/missionAccess.ts
+var startButtons = {
+  mission1: { x: -814, y: 72, z: 750 },
+  mission2: { x: -791, y: 32, z: 754 },
+  mission3: { x: -815, y: 81, z: 760 }
+};
+var fireplaces = {
+  mission1: {
+    bars: [
+      { x: -796, y: 71, z: 752 },
+      { x: -796, y: 72, z: 755 }
+    ],
+    destination: { x: -785.5, y: 33, z: 758 },
+    arrivalYaw: 180
+  },
+  mission2: {
+    bars: [
+      { x: -786, y: 31, z: 743 },
+      { x: -785, y: 32, z: 743 }
+    ],
+    destination: { x: -798, y: 71, z: 754.5 }
+  }
+};
 
 // scripts/config/mission1Config.ts
+var roomSpawn = { x: -811, y: 71, z: 745 };
+var stageStart = { x: -804, y: 71, z: 758 };
 var mission1Config = {
   lv1: {
-    spawnPointRoom: { x: 5, y: 0, z: -3 },
-    spawnPointStage: { x: 0, y: 0, z: 0 },
-    stageOrigin: { x: 1, y: -1, z: 1 },
+    spawnPointRoom: roomSpawn,
+    spawnPointStage: { x: -813, y: 71, z: 749 },
+    // 開始マスから X・Z ともに +1 ～ +9 が出題範囲。原点は床の最小座標。
+    stageOrigin: { x: -812, y: 70, z: 750 },
     stageOffset: { x: 8, y: 0, z: 8 },
     // size = origin + offset
     rule: {
@@ -145,46 +96,471 @@ var mission1Config = {
     }
   },
   lv2: {
-    spawnPointRoom: { x: 5, y: -64, z: -3 },
-    spawnPointStage: { x: 0, y: -64, z: 0 },
-    stageOrigin: { x: 0, y: -65, z: 0 },
+    spawnPointRoom: roomSpawn,
+    spawnPointStage: stageStart,
+    stageOrigin: { x: -813, y: 70, z: 749 },
     stageOffset: { x: 9, y: 0, z: 9 },
     rule: {
-      requiredSurvivals: 7,
+      requiredSurvivals: 5,
       maxDeaths: 3,
-      timeLimitSeconds: 5,
+      timeLimitSeconds: 15,
       randomRotate: true
     }
   },
   lv3: {
-    spawnPointRoom: { x: 5, y: -64, z: -3 },
-    spawnPointStage: { x: 0, y: -64, z: 0 },
-    stageOrigin: { x: 0, y: -65, z: 0 },
-    stageOffset: { x: 9, y: 0, z: 9 },
+    spawnPointRoom: roomSpawn,
+    spawnPointStage: stageStart,
+    stageOrigin: { x: -811, y: 70, z: 743 },
+    stageOffset: { x: 13, y: 9, z: 21 },
     floorScan: {
-      offsets: [0, 4, 8],
+      offsets: [0, 4, 8, 9],
       blockIds: ["minecraft:green_concrete", "minecraft:red_concrete", "minecraft:yellow_concrete"]
     },
     rule: {
-      requiredSurvivals: 9,
+      requiredSurvivals: 5,
       maxDeaths: 3,
-      timeLimitSeconds: 10,
+      timeLimitSeconds: 20,
       randomRotate: true
     }
   }
 };
 
+// scripts/config/mission3Config.ts
+var mission3Config = {
+  dimensionId: "overworld",
+  // ステージの座標
+  start: { x: -816, y: 80, z: 760 },
+  origin: {
+    x: -835,
+    y: 80,
+    z: 743
+  },
+  offset: {
+    x: 18,
+    y: 0,
+    z: 17
+  },
+  rules: {
+    lv1: {
+      timeLimitSeconds: 900,
+      spawnGiftCount: 10,
+      hintSettings: {
+        coordinate: 2,
+        wrapping: 1,
+        ribbon: 1
+      },
+      useOr: false,
+      useNot: false,
+      minCorrectGifts: 3,
+      maxCorrectGifts: 3,
+      scoreConfig: {
+        baseScore: 3e3,
+        mistakePenalty: 200,
+        perfectBonus: 200
+      }
+    },
+    lv2: {
+      timeLimitSeconds: 900,
+      spawnGiftCount: 20,
+      hintSettings: {
+        coordinate: 2,
+        wrapping: 1,
+        ribbon: 1
+      },
+      useOr: false,
+      useNot: true,
+      minCorrectGifts: 1,
+      maxCorrectGifts: 3,
+      scoreConfig: {
+        baseScore: 4e3,
+        mistakePenalty: 300,
+        perfectBonus: 300
+      }
+    },
+    lv3: {
+      timeLimitSeconds: 1200,
+      spawnGiftCount: 30,
+      hintSettings: {
+        wrapping: 1,
+        ribbon: 1,
+        position: 2
+      },
+      useOr: true,
+      useNot: true,
+      minCorrectGifts: 1,
+      maxCorrectGifts: 5,
+      scoreConfig: {
+        baseScore: 5e3,
+        mistakePenalty: 500,
+        perfectBonus: 500
+      }
+    }
+  }
+};
+var hintConfig = {
+  coordinate: [
+    {
+      id: "coordinate_x",
+      category: "coordinate",
+      create: (context) => {
+        const xValues = context.gifts.map((gift) => gift.x);
+        const xValue = xValues[Math.floor(Math.random() * xValues.length)];
+        return {
+          text: `x\u3056\u3072\u3087\u3046\u306F${xValue}\u3067\u3059`,
+          notText: `x\u3056\u3072\u3087\u3046\u306F${xValue}\u3067\u306F\u3042\u308A\u307E\u305B\u3093`,
+          evaluate: (gift) => gift.x === xValue
+        };
+      }
+    },
+    {
+      id: "coordinate_z",
+      category: "coordinate",
+      create: (context) => {
+        const zValues = context.gifts.map((gift) => gift.z);
+        const zValue = zValues[Math.floor(Math.random() * zValues.length)];
+        return {
+          text: `z\u3056\u3072\u3087\u3046\u306F${zValue}\u3067\u3059`,
+          notText: `z\u3056\u3072\u3087\u3046\u306F${zValue}\u3067\u306F\u3042\u308A\u307E\u305B\u3093`,
+          evaluate: (gift) => gift.z === zValue
+        };
+      }
+    },
+    {
+      id: "greater_x",
+      category: "coordinate",
+      create: (context) => {
+        const { origin: origin3, offset: offset3 } = context;
+        const x = origin3.x + offset3.x / 2;
+        return {
+          text: `x\u3056\u3072\u3087\u3046\u306F${x}\u3088\u308A\u304A\u304A\u304D\u3044\u3067\u3059`,
+          notText: `x\u3056\u3072\u3087\u3046\u306F${x}\u3088\u308A\u304A\u304A\u304D\u304F\u3042\u308A\u307E\u305B\u3093`,
+          evaluate: (gift) => gift.x > x
+        };
+      }
+    },
+    {
+      id: "greater_z",
+      category: "coordinate",
+      create: (context) => {
+        const { origin: origin3, offset: offset3 } = context;
+        const z = origin3.z + offset3.z / 2;
+        return {
+          text: `z\u3056\u3072\u3087\u3046\u306F${z}\u3088\u308A\u304A\u304A\u304D\u3044\u3067\u3059`,
+          notText: `z\u3056\u3072\u3087\u3046\u306F${z}\u3088\u308A\u304A\u304A\u304D\u304F\u3042\u308A\u307E\u305B\u3093`,
+          evaluate: (gift) => gift.z > z
+        };
+      }
+    }
+  ],
+  wrapping: [
+    {
+      id: "wrapping_blue",
+      category: "wrapping",
+      create: (context) => {
+        return {
+          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u3059",
+          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.wrapping === "blue"
+        };
+      }
+    },
+    {
+      id: "wrapping_green",
+      category: "wrapping",
+      create: (context) => {
+        return {
+          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u3059",
+          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.wrapping === "green"
+        };
+      }
+    },
+    {
+      id: "wrapping_red",
+      category: "wrapping",
+      create: (context) => {
+        return {
+          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u3059",
+          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.wrapping === "red"
+        };
+      }
+    },
+    {
+      id: "wrapping_yellow",
+      category: "wrapping",
+      create: (context) => {
+        return {
+          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u3059",
+          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.wrapping === "yellow"
+        };
+      }
+    }
+  ],
+  ribbon: [
+    {
+      id: "ribbon_blue",
+      category: "ribbon",
+      create: (context) => {
+        return {
+          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u3059",
+          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.ribbon === "blue"
+        };
+      }
+    },
+    {
+      id: "ribbon_green",
+      category: "ribbon",
+      create: (context) => {
+        return {
+          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u3059",
+          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.ribbon === "green"
+        };
+      }
+    },
+    {
+      id: "ribbon_red",
+      category: "ribbon",
+      create: (context) => {
+        return {
+          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u3059",
+          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.ribbon === "red"
+        };
+      }
+    },
+    {
+      id: "ribbon_yellow",
+      category: "ribbon",
+      create: (context) => {
+        return {
+          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u3059",
+          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.ribbon === "yellow"
+        };
+      }
+    }
+  ],
+  position: [
+    {
+      id: "greater_tree_x",
+      category: "position",
+      create: (context) => {
+        const tree = context.landmarks["edu:christmas_tree_red"];
+        return {
+          text: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
+          notText: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.x > tree.location.x
+        };
+      }
+    },
+    {
+      id: "greater_tree_z",
+      category: "position",
+      create: (context) => {
+        const tree = context.landmarks["edu:christmas_tree_red"];
+        return {
+          text: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
+          notText: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.z > tree.location.z
+        };
+      }
+    },
+    {
+      id: "greater_snowman_x",
+      category: "position",
+      create: (context) => {
+        const snowman = context.landmarks["edu:snowman"];
+        return {
+          text: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
+          notText: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.x > snowman.location.x
+        };
+      }
+    },
+    {
+      id: "greater_snowman_z",
+      category: "position",
+      create: (context) => {
+        const snowman = context.landmarks["edu:snowman"];
+        return {
+          text: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
+          notText: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.z > snowman.location.z
+        };
+      }
+    },
+    {
+      id: "greater_bear_x",
+      category: "position",
+      create: (context) => {
+        const bear = context.landmarks["edu:stuffed_bear"];
+        return {
+          text: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
+          notText: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.x > bear.location.x
+        };
+      }
+    },
+    {
+      id: "greater_bear_z",
+      category: "position",
+      create: (context) => {
+        const bear = context.landmarks["edu:stuffed_bear"];
+        return {
+          text: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
+          notText: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
+          evaluate: (gift) => gift.z > bear.location.z
+        };
+      }
+    }
+  ]
+};
+
+// scripts/config/phaseLocations.ts
+var hall = { x: -836, y: 71, z: 753.5 };
+var factory = fireplaces.mission1.destination;
+var home = { x: -828, y: 71, z: 747 };
+var machine = { x: -816, y: 71, z: 748 };
+var arrival = { x: -791, y: 31, z: 754 };
+var upstairs = { x: -815, y: 80, z: 762 };
+var santaRoutes = {
+  opening: [home, { x: -825, y: 71, z: 747 }, { x: -825, y: 71, z: 753 }, { x: -816, y: 71, z: 753 }, machine],
+  mission1: [machine, { x: -816, y: 71, z: 753 }, { x: -795, y: 71, z: 753 }],
+  mission2: [arrival, { x: -791, y: 31, z: 750 }, { x: -786, y: 31, z: 750 }, { x: -786, y: 31, z: 743 }]
+};
+function location(spawn, santa = home, yaw = -90, santaYaw = 0) {
+  return { spawn: { ...spawn }, yaw, santa: { ...santa }, santaYaw };
+}
+var phaseLocations = {
+  ["OPENING" /* OPENING */]: location(hall),
+  ["MISSION1_INTRO" /* MISSION1_INTRO */]: location(hall, machine),
+  ["MISSION_1" /* MISSION_1 */]: location(mission1Config.lv1.spawnPointRoom, machine),
+  ["MISSION1_CLEARED" /* MISSION1_CLEARED */]: location(hall, arrival, -90, -90),
+  ["MISSION2_INTRO" /* MISSION2_INTRO */]: location(factory, arrival, 180, -90),
+  ["MISSION_2" /* MISSION_2 */]: location(factory, arrival, 180, -90),
+  ["MISSION2_CLEARED" /* MISSION2_CLEARED */]: location(factory, upstairs, 180, 180),
+  ["MISSION3_INTRO" /* MISSION3_INTRO */]: location(mission3Config.start, upstairs, 90, 180),
+  ["MISSION_3" /* MISSION_3 */]: location(mission3Config.start, upstairs, 90, 180),
+  ["MISSION3_CLEARED" /* MISSION3_CLEARED */]: location(mission3Config.start, upstairs, 90, 180),
+  ["ENDING" /* ENDING */]: location(hall, upstairs, -90, 180)
+};
+
+// scripts/utils/camera.ts
+import { EasingType, system as system2 } from "@minecraft/server";
+var CameraController = class {
+  static {
+    this.timeouts = /* @__PURE__ */ new Map();
+  }
+  static play(player, steps, options) {
+    const id = player.id;
+    this.stop(player);
+    const handles = [];
+    let accumulatedTick = 0;
+    steps.forEach((step, index) => {
+      const tickDelay = accumulatedTick;
+      const handle = system2.runTimeout(() => {
+        if (!player.isValid) return this.stop(player);
+        try {
+          step.onStart?.();
+          player.camera.setCamera("minecraft:free", {
+            location: step.location,
+            ...step.lookAt ? { facingLocation: step.lookAt } : step.rotation ? { rotation: step.rotation } : {},
+            ...step.duration > 0 ? {
+              easeOptions: {
+                easeTime: step.duration,
+                easeType: step.easeType ?? EasingType.InOutSine
+              }
+            } : {}
+          });
+          const endHandle = system2.runTimeout(() => {
+            if (!player.isValid) return this.stop(player);
+            step.onEnd?.();
+            if (index === steps.length - 1) {
+              this.timeouts.delete(id);
+              options?.onComplete?.();
+            }
+          }, step.duration * 20);
+          handles.push(endHandle);
+        } catch (error) {
+          this.stop(player);
+          if (options?.onError) options.onError(error);
+          else console.warn(String(error));
+        }
+      }, tickDelay);
+      handles.push(handle);
+      accumulatedTick += Math.max(2, step.duration * 20);
+    });
+    this.timeouts.set(id, handles);
+  }
+  static stop(player) {
+    const id = player.id;
+    const handles = this.timeouts.get(id);
+    if (handles) {
+      handles.forEach((h) => system2.clearRun(h));
+      this.timeouts.delete(id);
+    }
+    if (player.isValid) player.camera.clear();
+  }
+  static skip(player) {
+    this.stop(player);
+  }
+};
+
+// scripts/utils/teleport.ts
+import { InputPermissionCategory, system as system3 } from "@minecraft/server";
+var isTeleporting = /* @__PURE__ */ new Set();
+async function fadeTp(player, loc, fadeTick = 10, holdTick = 20) {
+  if (isTeleporting.has(player.id)) return;
+  isTeleporting.add(player.id);
+  try {
+    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
+    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, false);
+    player.camera.fade();
+    await system3.waitTicks(fadeTick + holdTick / 2);
+    if (!player.isValid) throw new Error("Player left");
+    const success = player.tryTeleport(loc);
+    if (!success) {
+      throw new Error("\u30C6\u30EC\u30DD\u30FC\u30C8\u306B\u5931\u6557\u3057\u307E\u3057\u305F");
+    }
+    await system3.waitTicks(fadeTick + holdTick / 2);
+    if (!player.isValid) throw new Error("Player left");
+  } finally {
+    isTeleporting.delete(player.id);
+    if (player.isValid) {
+      player.camera.clear();
+      player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
+      player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, true);
+    }
+  }
+}
+async function entityWalk(entity, from, to, canContinue, speed = 3.5) {
+  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  const ticks = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) * 20 / speed));
+  const rotation = { x: 0, y: Math.atan2(-dx, dz) * 180 / Math.PI };
+  for (let step = 1; step <= ticks; step++) {
+    await system3.waitTicks(1);
+    if (!entity.isValid || !canContinue()) return false;
+    const t = step / ticks;
+    entity.teleport(step === ticks ? to : { x: from.x + dx * t, y: from.y + dy * t, z: from.z + dz * t }, { rotation });
+  }
+  return true;
+}
+
 // scripts/utils/message.ts
-import { system as system2, world } from "@minecraft/server";
+import { system as system4, world } from "@minecraft/server";
 
 // scripts/config/testMode.ts
-var isTestMode = true;
+var isTestMode = false;
 
 // scripts/utils/message.ts
 var actionBarInterval;
-function broadcastTitle(title, subtitle = "") {
+function broadcastTitle(title2, subtitle = "") {
   for (const player of world.getPlayers()) {
-    player.onScreenDisplay.setTitle(title, {
+    player.onScreenDisplay.setTitle(title2, {
       stayDuration: 100,
       fadeInDuration: 2,
       fadeOutDuration: 4,
@@ -197,11 +573,11 @@ function broadcastChat(message) {
 }
 function setActionBar(player, message) {
   if (actionBarInterval !== void 0) {
-    system2.clearRun(actionBarInterval);
+    system4.clearRun(actionBarInterval);
     actionBarInterval = void 0;
   }
   if (message === "") return;
-  actionBarInterval = system2.runInterval(() => {
+  actionBarInterval = system4.runInterval(() => {
     if (!player.isValid) {
       setActionBar(player, "");
       return;
@@ -216,21 +592,690 @@ function systemMessage(text) {
   }
 }
 
-// scripts/utils/location.ts
-import {
-  BlockVolume as BlockVolume2,
-  LocationInUnloadedChunkError,
-  system as system3,
-  world as world2
-} from "@minecraft/server";
-function convertToDLoc(dimension, location) {
+// scripts/managers/npcManager.ts
+var NpcManager = class {
+  /**
+   * 該当するdataのNPCを返す
+   * 複数スポーンしてしまっているときは削除
+   */
+  static get(data) {
+    const { type, dim, pos } = data;
+    const entities = dim.getEntities({
+      type,
+      location: pos,
+      maxDistance: 1
+    });
+    if (entities.length > 1) {
+      for (let i = 1; i < entities.length; i++) {
+        entities[i].remove();
+      }
+    }
+    return entities.length === 0 ? void 0 : entities[0];
+  }
+  /**
+   * dataに該当するNPCをスポーン
+   * 与えられたdataに該当するNPCが既に存在すれば消す
+   */
+  static spawn(data) {
+    const { type, name, dim, pos } = data;
+    const entities = dim.getEntities({
+      type,
+      location: pos,
+      maxDistance: 1
+    });
+    if (entities.length > 0) {
+      entities.forEach((e) => {
+        e.remove();
+      });
+    }
+    const entity = dim.spawnEntity(type, pos);
+    entity.nameTag = name;
+    return entity;
+  }
+  static remove(data) {
+    const { type, dim, pos } = data;
+    const entities = dim.getEntities({
+      type,
+      location: pos,
+      maxDistance: 1
+    });
+    entities.forEach((entity) => {
+      entity.remove();
+    });
+  }
+  static openDialogue(player, npc, dialogueKey) {
+    if (!player.isValid || !npc.isValid) return false;
+    const command = npc.runCommand(`dialogue open @s @p[name="${player.name}"] ${dialogueKey}`);
+    return command.successCount === 1;
+  }
+  static changeDialogue(npc, dialogueKey) {
+    if (!npc.isValid) return false;
+    const command = npc.runCommand(`dialogue change @s ${dialogueKey}`);
+    return command.successCount === 1;
+  }
+};
+
+// scripts/managers/recovery.ts
+import { InputPermissionCategory as InputPermissionCategory2, StructureSaveMode, world as world2 } from "@minecraft/server";
+
+// scripts/missions/mission3/hintItem.ts
+function removeHint(player) {
+  if (!player.isValid) return;
+  const inventory = player.getComponent("minecraft:inventory")?.container;
+  if (!inventory) return;
+  for (let slot = 0; slot < inventory.size; slot++) {
+    if (inventory.getItem(slot)?.typeId === "edu:hint") inventory.setItem(slot);
+  }
+}
+
+// scripts/managers/recovery.ts
+var ACTIVITY = "edu:story_activity";
+var stopping = false;
+function isStopping() {
+  return stopping;
+}
+function requestStop() {
+  stopping = true;
+}
+function clearStop() {
+  stopping = false;
+}
+function setCheckpoint(player, state, move = false) {
+  const { spawn, yaw } = phaseLocations[state];
+  const dimension = world2.getDimension("overworld");
+  if (move) player.teleport(spawn, { dimension, rotation: { x: 0, y: yaw } });
+  player.setSpawnPoint({ ...spawn, dimension });
+}
+var carpetKey = "edu:lv1_carpets";
+function hideCarpets() {
+  restoreCarpets();
+  const dim = world2.getDimension("overworld");
+  const { spawnPointStage: start, stageOrigin, stageOffset } = mission1Config.lv1;
+  const carpets = [];
+  for (let x = start.x; x <= stageOrigin.x + stageOffset.x; x++) {
+    for (let z = start.z; z <= stageOrigin.z + stageOffset.z; z++) {
+      const pos = { x, y: start.y, z };
+      const block = dim.getBlock(pos);
+      if (!block) throw new Error("Mission1: chunk unavailable");
+      if (/^minecraft:(?:[a-z_]+_)?carpet$/.test(block.typeId)) carpets.push({ ...pos, typeId: block.typeId });
+    }
+  }
+  if (!carpets.length) return;
+  world2.setDynamicProperty(carpetKey, JSON.stringify(carpets));
+  for (const pos of carpets) dim.getBlock(pos)?.setType("minecraft:air");
+}
+function restoreCarpets() {
+  const saved = world2.getDynamicProperty(carpetKey);
+  if (typeof saved !== "string") return;
+  const dim = world2.getDimension("overworld");
+  for (const pos of JSON.parse(saved)) {
+    const block = dim.getBlock(pos);
+    if (!block) throw new Error("Mission1: chunk unavailable");
+    if (block.typeId === "minecraft:air") block.setType(pos.typeId);
+    else if (block.typeId !== pos.typeId) throw new Error("Mission1: carpet position occupied");
+  }
+  world2.setDynamicProperty(carpetKey, void 0);
+}
+function region(lv, lava) {
+  const { stageOrigin: p, stageOffset: size2 } = mission1Config[lv];
   return {
-    dimension,
-    x: location.x,
-    y: location.y,
-    z: location.z
+    name: "edu:restore_" + lv + (lava ? "_floor" : "_anvil"),
+    from: { ...p, y: p.y + (lava ? -1 : 1) },
+    to: { x: p.x + size2.x, y: p.y + (lava ? 0 : 6), z: p.z + size2.z }
   };
 }
+function backupStage(lv, lava) {
+  const { name, from, to } = region(lv, lava);
+  const manager = world2.structureManager;
+  if (manager.get(name)) throw new Error("Mission1: recovery pending");
+  manager.createFromWorld(name, world2.getDimension("overworld"), from, to, {
+    includeEntities: false,
+    saveMode: StructureSaveMode.World
+  });
+}
+function restoreStage() {
+  const dim = world2.getDimension("overworld");
+  const manager = world2.structureManager;
+  for (const lv of ["lv1", "lv2"]) {
+    for (const lava of [true, false]) {
+      const { name, from, to } = region(lv, lava);
+      const saved = manager.get(name);
+      if (!saved) continue;
+      for (const x of [from.x, to.x])
+        for (const z of [from.z, to.z]) {
+          if (!dim.getBlock({ x, y: from.y, z })) throw new Error("Mission1: chunk unavailable");
+        }
+      manager.place(saved, dim, from, { includeEntities: false });
+      if (!manager.delete(saved)) throw new Error("Mission1: snapshot cleanup failed");
+    }
+  }
+}
+function restoreControls(player) {
+  for (const category of [InputPermissionCategory2.Movement, InputPermissionCategory2.Camera]) {
+    player.inputPermissions.setPermissionCategory(category, true);
+  }
+  player.camera.clear();
+  player.stopMusic();
+  setActionBar(player, "");
+  player.onScreenDisplay.setActionBar("");
+}
+function cleanup(player) {
+  removeHint(player);
+  const dim = world2.getDimension("overworld");
+  for (const tag of ["mission2_crane", "mission2_gift", "mission3_gift", "mission3_landmark"]) {
+    for (const entity of dim.getEntities({ tags: [tag] })) if (entity.isValid) entity.remove();
+  }
+  restoreStage();
+  restoreCarpets();
+}
+
+// scripts/managers/storyEffectManager.ts
+var presenting = false;
+function isPresenting() {
+  return presenting;
+}
+function storyTitle(player, key) {
+  player.onScreenDisplay.setTitle(
+    { translate: "title.story." + key },
+    {
+      subtitle: { translate: "subtitle.story." + key },
+      fadeInDuration: 8,
+      stayDuration: 76,
+      fadeOutDuration: 12
+    }
+  );
+}
+async function showTree(player, continuing, decorate) {
+  const permissions = player.inputPermissions;
+  const movement = permissions.isPermissionCategoryEnabled(InputPermissionCategory3.Movement);
+  const camera = permissions.isPermissionCategoryEnabled(InputPermissionCategory3.Camera);
+  let done = false;
+  const lookAt = { x: -853, y: 89, z: 743.5 };
+  try {
+    permissions.setPermissionCategory(InputPermissionCategory3.Movement, false);
+    permissions.setPermissionCategory(InputPermissionCategory3.Camera, false);
+    setActionBar(player, "");
+    player.onScreenDisplay.setActionBar("");
+    CameraController.play(
+      player,
+      [
+        { location: { x: -869, y: 90, z: 735 }, lookAt, duration: decorate ? 1 : 0 },
+        {
+          location: { x: -881, y: 95, z: 755 },
+          lookAt,
+          duration: 6,
+          onStart: () => {
+            if (!decorate) storyTitle(player, "mission1_cleared");
+            else if (continuing() && decorate()) storyTitle(player, "mission2_cleared");
+          }
+        }
+      ],
+      {
+        onComplete: () => {
+          done = true;
+        },
+        onError: (error) => {
+          console.warn("[Tree camera] " + String(error));
+          done = true;
+        }
+      }
+    );
+    for (let tick = 0; tick < 160 && continuing() && !done; tick++) await system5.waitTicks(1);
+  } finally {
+    try {
+      CameraController.stop(player);
+    } finally {
+      if (player.isValid) {
+        permissions.setPermissionCategory(InputPermissionCategory3.Camera, camera);
+        permissions.setPermissionCategory(InputPermissionCategory3.Movement, movement);
+      }
+    }
+  }
+}
+async function playRoute(player, route, applyTree) {
+  if (presenting || !player.isValid || isStopping()) return;
+  presenting = true;
+  try {
+    const points = santaRoutes[route];
+    const dim = world3.getDimension("overworld");
+    const data = { dim, pos: points[0], type: "edu:santa_claus_red", name: "\u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9" };
+    const npc = NpcManager.get(data) ?? dim.getEntities({ type: data.type })[0] ?? NpcManager.spawn(data);
+    const continuing = () => player.isValid && !isStopping();
+    if (!NpcManager.changeDialogue(npc, "santa_moving")) console.warn("Santa: moving dialogue unavailable");
+    npc.teleport(points[0]);
+    if (route !== "opening") {
+      player.sendMessage({ translate: "message.story." + route + "_cleared" });
+      if (applyTree && (route === "mission2" || applyTree())) {
+        try {
+          await showTree(player, continuing, route === "mission2" ? applyTree : void 0);
+        } catch (error) {
+          console.warn("[Tree camera] " + String(error));
+        }
+      }
+      if (route === "mission1" && continuing()) player.sendMessage({ translate: "message.story.fireplace_unlocked" });
+    }
+    if (!continuing()) return;
+    player.sendMessage({ translate: "message.story.follow" });
+    setActionBar(player, "\xA7e\u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9\u306B \u3064\u3044\u3066\u3044\u3053\u3046\uFF01");
+    for (let i = 1; i < points.length; i++) {
+      if (!await entityWalk(npc, points[i - 1], points[i], continuing)) return;
+    }
+  } catch (error) {
+    console.warn("[Santa route] " + String(error));
+  } finally {
+    presenting = false;
+    setActionBar(player, "");
+  }
+}
+
+// scripts/managers/treeManager.ts
+import { world as world4 } from "@minecraft/server";
+var origin = { x: -865, y: 71, z: 731 };
+var size = { x: 24, y: 36, z: 25 };
+var applied;
+function syncTree({ missions }, force = false) {
+  const name = isMissionCleared(missions.mission2) ? "edu:decorated_tree" : isMissionCleared(missions.mission1) ? "edu:tree" : "edu:none";
+  if (!force && name === applied) return true;
+  applied = void 0;
+  try {
+    const structure = world4.structureManager.get(name);
+    if (!structure) throw new Error("\u4FDD\u5B58\u6E08\u307F\u30B9\u30C8\u30E9\u30AF\u30C1\u30E3\u30FC\u304C\u3042\u308A\u307E\u305B\u3093");
+    const { x, y, z } = structure.size;
+    if (x !== size.x || y !== size.y || z !== size.z) {
+      throw new Error("\u4FDD\u5B58\u30B5\u30A4\u30BA\u304C\u7570\u306A\u308A\u307E\u3059: " + [x, y, z].join(" \xD7 "));
+    }
+    world4.structureManager.place(structure, world4.getDimension("overworld"), origin, {
+      includeBlocks: true,
+      includeEntities: false
+    });
+    applied = name;
+    return true;
+  } catch (error) {
+    console.warn("[Tree] " + name + " " + String(error));
+    return false;
+  }
+}
+
+// scripts/managers/worldSettings.ts
+import { GameMode, GameRule as GameRule2, system as system6, world as world5 } from "@minecraft/server";
+
+// scripts/config/gameRuleConfig.ts
+import { GameRule } from "@minecraft/server";
+var gameRuleConfig = {
+  [GameRule.DoDayLightCycle]: true,
+  [GameRule.DoWeatherCycle]: true,
+  [GameRule.DoFireTick]: false,
+  [GameRule.DoMobSpawning]: false,
+  [GameRule.DoMobLoot]: false,
+  [GameRule.DoTileDrops]: false,
+  [GameRule.KeepInventory]: true,
+  [GameRule.FallDamage]: false,
+  [GameRule.FireDamage]: false,
+  [GameRule.DrowningDamage]: true,
+  [GameRule.NaturalRegeneration]: true,
+  [GameRule.DoInsomnia]: false,
+  [GameRule.DoImmediateRespawn]: false,
+  [GameRule.Pvp]: false,
+  [GameRule.MobGriefing]: false,
+  [GameRule.ShowCoordinates]: false,
+  [GameRule.ShowDeathMessages]: false,
+  [GameRule.SpawnRadius]: 1,
+  [GameRule.SendCommandFeedback]: false,
+  [GameRule.MaxCommandChainLength]: 0,
+  [GameRule.CommandBlockOutput]: false,
+  [GameRule.CommandBlocksEnabled]: false,
+  [GameRule.DoEntityDrops]: false,
+  [GameRule.DoLimitedCrafting]: true,
+  [GameRule.FreezeDamage]: true,
+  [GameRule.FunctionCommandLimit]: 5,
+  [GameRule.PlayersSleepingPercentage]: 1,
+  [GameRule.ProjectilesCanBreakBlocks]: false,
+  [GameRule.RandomTickSpeed]: 3,
+  [GameRule.RecipesUnlock]: false,
+  [GameRule.RespawnBlocksExplode]: false,
+  [GameRule.ShowBorderEffect]: false,
+  [GameRule.ShowDaysPlayed]: false,
+  [GameRule.ShowRecipeMessages]: false,
+  [GameRule.ShowTags]: false,
+  [GameRule.TntExplodes]: false,
+  [GameRule.TntExplosionDropDecay]: false
+};
+
+// scripts/managers/worldSettings.ts
+var keys = Object.values(GameRule2);
+var rules = gameRuleConfig;
+var locked = false;
+var coordinates = rules.showCoordinates;
+var failed = /* @__PURE__ */ new Set();
+function enforceRule(key) {
+  if (!locked) return;
+  try {
+    if (key === GameRule2.ShowCoordinates) {
+      if (world5.gameRules.showCoordinates !== coordinates) world5.gameRules.showCoordinates = coordinates;
+    } else if (world5.gameRules[key] !== rules[key]) {
+      world5.gameRules[key] = rules[key];
+    }
+    failed.delete(key);
+  } catch (error) {
+    if (!failed.has(key)) console.warn("[GameRule] " + key + ": " + String(error));
+    failed.add(key);
+  }
+}
+function enforce(player) {
+  if (!locked) return;
+  if (player.getGameMode() !== GameMode.Adventure) player.setGameMode(GameMode.Adventure);
+  for (const key of keys) enforceRule(key);
+}
+function applySettings(player, state) {
+  locked = state !== "ENDING" /* ENDING */;
+  coordinates = rules.showCoordinates;
+  if (!locked) return;
+  enforce(player);
+}
+function missionCoordinates(visible) {
+  coordinates = visible;
+  if (world5.gameRules.showCoordinates !== visible) world5.gameRules.showCoordinates = visible;
+}
+function reapplyAdventure(player) {
+  system6.run(() => {
+    if (locked && player.isValid) player.setGameMode(GameMode.Adventure);
+  });
+}
+function watchSettings() {
+  world5.beforeEvents.playerGameModeChange.subscribe((event) => {
+    if (!locked || event.toGameMode === GameMode.Adventure) return;
+    const player = event.player;
+    try {
+      event.toGameMode = GameMode.Adventure;
+    } catch {
+      event.cancel = true;
+    }
+    reapplyAdventure(player);
+  });
+  world5.afterEvents.playerGameModeChange.subscribe(({ player, toGameMode }) => {
+    if (!locked || toGameMode === GameMode.Adventure) return;
+    reapplyAdventure(player);
+  });
+  world5.afterEvents.gameRuleChange.subscribe(({ rule }) => enforceRule(rule));
+  system6.runInterval(() => {
+    if (!locked) return;
+    const player = world5.getAllPlayers()[0];
+    if (player) enforce(player);
+  }, 20);
+}
+
+// scripts/managers/storyManager.ts
+import { PlayerPermissionLevel, Player as Player8, system as system7, world as world6 } from "@minecraft/server";
+var ids = ["mission1", "mission2", "mission3"];
+var levels = ["lv1", "lv2", "lv3"];
+function load(player) {
+  const raw = player.getDynamicProperty(STORY_PROGRESS_PROPERTY);
+  const data = JSON.parse(raw === void 0 ? JSON.stringify(DEFAULT_STORY_PROGRESS) : String(raw));
+  if (!Object.values(StoryState).includes(data.state) || !ids.every((id) => levels.every((lv) => typeof data.missions?.[id]?.[lv] === "boolean"))) {
+    throw new Error("Invalid story progress");
+  }
+  return data;
+}
+var intros = ["MISSION1_INTRO" /* MISSION1_INTRO */, "MISSION2_INTRO" /* MISSION2_INTRO */, "MISSION3_INTRO" /* MISSION3_INTRO */];
+var playing = ["MISSION_1" /* MISSION_1 */, "MISSION_2" /* MISSION_2 */, "MISSION_3" /* MISSION_3 */];
+var santaType = "edu:santa_claus_red";
+var generation = 0;
+var dialoguePending = false;
+var recovering = false;
+var busy = () => false;
+function isRecovering() {
+  return recovering || isStopping();
+}
+function prepareDialogue(state) {
+  const dim = world6.getDimension("overworld");
+  const { santa: pos, santaYaw } = phaseLocations[state];
+  if (!dim.getBlock(pos)) throw new Error("Santa: chunk unavailable");
+  const data = { type: santaType, name: "\u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9", dim, pos };
+  const npc = NpcManager.get(data) ?? dim.getEntities({ type: santaType })[0] ?? NpcManager.spawn(data);
+  npc.nameTag = data.name;
+  npc.teleport(pos, { rotation: { x: 0, y: santaYaw } });
+  const scene = state.toLowerCase().replace("mission_", "mission");
+  if (!NpcManager.changeDialogue(npc, scene)) throw new Error("Santa dialogue: " + scene);
+  for (const other of dim.getEntities({ type: santaType })) {
+    if (other.id !== npc.id) other.remove();
+  }
+}
+function showGuide(player, data) {
+  const i = playing.indexOf(data.state);
+  let hint = "\u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9\u306B \u306F\u306A\u3057\u304B\u3051\u3088\u3046\uFF01";
+  if (i >= 0) {
+    hint = "\u30DF\u30C3\u30B7\u30E7\u30F3" + (i + 1) + " \u306E \u30DC\u30BF\u30F3\u3067 \u30EC\u30D9\u30EB1\u306B \u3061\u3087\u3046\u305B\u3093\u3057\u3088\u3046\uFF01";
+  }
+  if (data.state === "MISSION1_CLEARED" /* MISSION1_CLEARED */) hint = "\u3060\u3093\u308D\u306B \u306F\u3044\u3063\u3066 \u3053\u3046\u3058\u3087\u3046\u3078 \u3044\u3053\u3046\uFF01";
+  if (data.state === "MISSION2_CLEARED" /* MISSION2_CLEARED */) hint = "\u3060\u3093\u308D\u304B\u3089 \u3044\u3048\u306B \u3082\u3069\u308D\u3046\uFF01";
+  if (data.state === "MISSION2_INTRO" /* MISSION2_INTRO */) hint = "\u3053\u3046\u3058\u3087\u3046\u3067 \u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9\u306B \u306F\u306A\u3057\u304B\u3051\u3088\u3046\uFF01";
+  if (data.state === "MISSION3_INTRO" /* MISSION3_INTRO */ || data.state === "MISSION3_CLEARED" /* MISSION3_CLEARED */)
+    hint = "2\u304B\u3044\u306E \u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9\u306B \u306F\u306A\u3057\u304B\u3051\u3088\u3046\uFF01";
+  if (data.state === "ENDING" /* ENDING */) hint = "";
+  setActionBar(player, hint);
+  setCheckpoint(player, data.state);
+  prepareDialogue(data.state);
+}
+function guide(player, data) {
+  const token = ++generation;
+  function apply(attempt) {
+    if (!player.isValid || token !== generation || attempt && busy()) return;
+    try {
+      showGuide(player, attempt === 0 ? data : load(player));
+      dialoguePending = false;
+    } catch (error) {
+      dialoguePending = true;
+      console.warn("[Story] " + String(error));
+      if (attempt < 3) system7.runTimeout(() => apply(attempt + 1), 20);
+      else player.sendMessage("\u30B5\u30F3\u30BF\u3092 \u3088\u3073\u3060\u305B\u306A\u304B\u3063\u305F\u3088\u3002\u305B\u3093\u305B\u3044\u306B \u3057\u3089\u305B\u3066\u306D\u3002");
+    }
+  }
+  apply(0);
+}
+function advance(player, data, state) {
+  data.state = state;
+  player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
+  applySettings(player, state);
+  if (state === "MISSION1_INTRO" /* MISSION1_INTRO */) {
+    ++generation;
+    void playRoute(player, "opening").finally(() => {
+      if (player.isValid && !isStopping()) guide(player, load(player));
+    });
+    return;
+  }
+  guide(player, data);
+  if (state === "MISSION2_INTRO" /* MISSION2_INTRO */) storyTitle(player, "mission2_arrival");
+  if (state === "MISSION3_INTRO" /* MISSION3_INTRO */) storyTitle(player, "return");
+  if (state === "MISSION_3" /* MISSION_3 */) player.sendMessage({ translate: "message.story.mission3_arrival" });
+  if (state === "ENDING" /* ENDING */) {
+    player.sendMessage({ translate: "message.story.all_cleared" });
+    title(state);
+  }
+}
+function arrived(player, data, id) {
+  if (id === "mission1" && data.state === "MISSION1_CLEARED" /* MISSION1_CLEARED */) advance(player, data, "MISSION2_INTRO" /* MISSION2_INTRO */);
+  if (id === "mission2" && data.state === "MISSION2_CLEARED" /* MISSION2_CLEARED */) advance(player, data, "MISSION3_INTRO" /* MISSION3_INTRO */);
+}
+function canStart(player, data, id) {
+  if (isPresenting()) return false;
+  const i = ids.indexOf(id);
+  if (isMissionCleared(data.missions[id])) return true;
+  if (!ids.slice(0, i).every((key) => isMissionCleared(data.missions[key]))) {
+    player.sendMessage("\u307E\u3048\u306E \u30DF\u30C3\u30B7\u30E7\u30F3\u306E \u30EC\u30D9\u30EB1\u3092 \u30AF\u30EA\u30A2\u3057\u3088\u3046\uFF01");
+    return false;
+  }
+  if (data.state === "OPENING" /* OPENING */ || data.state === intros[i]) {
+    player.sendMessage("\xA7e\u307E\u305A\u306F \u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9\u306B \u306F\u306A\u3057\u304B\u3051\u3088\u3046\uFF01");
+    return false;
+  }
+  if (data.state === playing[i]) return true;
+  guide(player, data);
+  return false;
+}
+function normalize(data) {
+  const missing = ids.findIndex((id) => !isMissionCleared(data.missions[id]));
+  const order = Object.values(StoryState);
+  if (missing >= 0 && order.indexOf(data.state) > order.indexOf(playing[missing])) data.state = intros[missing];
+  const current = playing.indexOf(data.state);
+  if (current >= 0 && isMissionCleared(data.missions[ids[current]])) {
+    data.state = ["MISSION1_CLEARED" /* MISSION1_CLEARED */, "MISSION2_CLEARED" /* MISSION2_CLEARED */, "MISSION3_CLEARED" /* MISSION3_CLEARED */][current];
+  }
+}
+function title(state) {
+  if (state === "OPENING" /* OPENING */) broadcastTitle("Christmas Missions!!", "\u30B5\u30F3\u30BF\u30AF\u30ED\u30FC\u30B9\u306E \u304A\u3066\u3064\u3060\u3044");
+  if (state === "ENDING" /* ENDING */) broadcastTitle("\xA76\u30E1\u30EA\u30FC\u30AF\u30EA\u30B9\u30DE\u30B9\uFF01", "\u30AF\u30EA\u30A2\u304A\u3081\u3067\u3068\u3046\uFF01");
+}
+function restore(player, forceMove, showTitle) {
+  const token = ++generation;
+  recovering = true;
+  function run(attempt) {
+    if (token !== generation) return;
+    if (!player.isValid) {
+      recovering = false;
+      return;
+    }
+    try {
+      restoreControls(player);
+      const data = load(player);
+      normalize(data);
+      applySettings(player, data.state);
+      const activity = player.getDynamicProperty(ACTIVITY);
+      const move = forceMove || activity !== void 0 || data.state === "OPENING" /* OPENING */;
+      player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
+      const interrupted = ids.findIndex((id) => id === activity);
+      const target = interrupted >= 0 && !forceMove ? playing[interrupted] : data.state;
+      setCheckpoint(player, target, move);
+      cleanup(player);
+      syncTree(data, forceMove || showTitle);
+      player.setDynamicProperty(ACTIVITY, void 0);
+      recovering = false;
+      playBgm(player, "edu.main_bgm");
+      if (showTitle && (forceMove || data.state === "OPENING" /* OPENING */)) title(data.state);
+      if (activity !== void 0) player.sendMessage({ translate: "message.story.mission_restored" });
+      guide(player, data);
+    } catch (error) {
+      console.warn("[Story restore] " + String(error));
+      if (attempt < 4) system7.runTimeout(() => run(attempt + 1), 20);
+      else {
+        recovering = false;
+        player.sendMessage("\u3075\u3063\u304D \u3067\u304D\u306A\u304B\u3063\u305F\u3088\u3002\u305B\u3093\u305B\u3044\u306B \u3057\u3089\u305B\u3066\u306D\u3002");
+      }
+    }
+  }
+  run(0);
+}
+function resumeWhenIdle(player, forceMove, initialSpawn) {
+  if (busy()) requestStop();
+  function resume() {
+    if (!player.isValid) {
+      clearStop();
+      return;
+    }
+    if (busy()) {
+      system7.runTimeout(resume, 5);
+      return;
+    }
+    clearStop();
+    restore(player, forceMove, initialSpawn);
+  }
+  resume();
+}
+var commands = ["status", "recover", "reset", ...ids, "ending"];
+function admin(player, message, resetRoutes2) {
+  if (!(player.playerPermissionLevel >= PlayerPermissionLevel.Operator)) return;
+  const [cmd] = message.split(" ");
+  if (cmd === "status") {
+    player.sendMessage(
+      JSON.stringify({
+        progress: player.getDynamicProperty(STORY_PROGRESS_PROPERTY),
+        activity: player.getDynamicProperty(ACTIVITY),
+        busy: busy(),
+        recovering
+      })
+    );
+    return;
+  }
+  if (cmd === "recover" && !isRecovering()) {
+    resumeWhenIdle(player, true, false);
+    return;
+  }
+  if (busy() || isRecovering()) {
+    player.sendMessage("\u30B2\u30FC\u30E0\u30FB\u79FB\u52D5\u30FB\u5FA9\u65E7\u306E\u7D42\u4E86\u5F8C\u306B\u5B9F\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    return;
+  }
+  if (message !== cmd + " confirm") {
+    player.sendMessage("\u9032\u884C\u8A18\u9332\u3092\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002\u5B9F\u884C\u3059\u308B\u306B\u306F /scriptevent edu:story " + cmd + " confirm");
+    return;
+  }
+  const data = JSON.parse(JSON.stringify(DEFAULT_STORY_PROGRESS));
+  const index = cmd === "ending" ? ids.length : ids.indexOf(cmd);
+  for (let i = 0; i < index; i++) data.missions[ids[i]].lv1 = true;
+  data.state = cmd === "reset" ? "OPENING" /* OPENING */ : cmd === "ending" ? "ENDING" /* ENDING */ : intros[index];
+  player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
+  player.setDynamicProperty(ACTIVITY, void 0);
+  resetRoutes2();
+  restore(player, true, true);
+}
+function startStory(isBusy, resetRoutes2) {
+  busy = () => isBusy() || isPresenting();
+  watchSettings();
+  world6.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+    if (!isStopping()) resumeWhenIdle(player, false, initialSpawn);
+  });
+  system7.runInterval(() => {
+    if (busy() || isRecovering()) return;
+    const player = world6.getAllPlayers()[0];
+    if (!player || player.getDynamicProperty(STORY_PROGRESS_PROPERTY) === void 0) return;
+    const npcs = world6.getDimension("overworld").getEntities({ type: santaType });
+    if (npcs.length !== 1 || dialoguePending) {
+      try {
+        guide(player, load(player));
+      } catch (error) {
+        console.warn(String(error));
+      }
+    }
+  }, 100);
+  system7.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceEntity }) => {
+    if (id !== "edu:story") return;
+    if (commands.includes(message.split(" ")[0])) {
+      if (sourceEntity instanceof Player8) admin(sourceEntity, message, resetRoutes2);
+      return;
+    }
+    if (busy() || isRecovering()) return;
+    const player = world6.getAllPlayers()[0];
+    if (!player) return;
+    const data = load(player);
+    if (sourceEntity?.typeId !== "edu:santa_claus_red" && sourceEntity?.id !== player.id) return;
+    if (message === "accept_request" && data.state === "OPENING" /* OPENING */) advance(player, data, "MISSION1_INTRO" /* MISSION1_INTRO */);
+    const i = intros.indexOf(data.state);
+    if (i >= 0 && message === "ready_" + (i + 1)) advance(player, data, playing[i]);
+    if (message === "finish_story" && data.state === "MISSION3_CLEARED" /* MISSION3_CLEARED */ && ids.every((key) => isMissionCleared(data.missions[key])))
+      advance(player, data, "ENDING" /* ENDING */);
+  });
+}
+
+// scripts/main.ts
+import { Player as Player16, system as system17, world as world16 } from "@minecraft/server";
+
+// scripts/managers/missionAccessManager.ts
+import { LocationInUnloadedChunkError as LocationInUnloadedChunkError2, world as world15, system as system16 } from "@minecraft/server";
+import { ActionFormData as ActionFormData3 } from "@minecraft/server-ui";
+
+// scripts/missions/mission1/mission1StageManager.ts
+import {
+  EntityDamageCause,
+  InputPermissionCategory as InputPermissionCategory4,
+  system as system9,
+  world as world8
+} from "@minecraft/server";
+
+// scripts/utils/location.ts
+import {
+  BlockVolume,
+  LocationInUnloadedChunkError,
+  system as system8,
+  world as world7
+} from "@minecraft/server";
 function toBlockLocation(loc) {
   return {
     x: Math.floor(loc.x),
@@ -238,25 +1283,25 @@ function toBlockLocation(loc) {
     z: Math.floor(loc.z)
   };
 }
-function makeBlockVolume(origin, offset2) {
+function makeBlockVolume(origin3, offset3) {
   const end = {
-    x: origin.x + offset2.x,
-    y: origin.y + offset2.y,
-    z: origin.z + offset2.z
+    x: origin3.x + offset3.x,
+    y: origin3.y + offset3.y,
+    z: origin3.z + offset3.z
   };
-  return new BlockVolume2(origin, end);
+  return new BlockVolume(origin3, end);
 }
-function offset(origin, offset2) {
+function offset(origin3, offset3) {
   return {
-    x: origin.x + offset2.x,
-    y: origin.y + offset2.y,
-    z: origin.z + offset2.z
+    x: origin3.x + offset3.x,
+    y: origin3.y + offset3.y,
+    z: origin3.z + offset3.z
   };
 }
 function isSameLocation(loc1, loc2) {
   if (isTestMode) {
-    world2.sendMessage(`\xA76[test] loc1: (${loc1.x}, ${loc1.y}, ${loc1.z})`);
-    world2.sendMessage(`\xA76[test] loc2: (${loc2.x}, ${loc2.y}, ${loc2.z})`);
+    world7.sendMessage(`\xA76[test] loc1: (${loc1.x}, ${loc1.y}, ${loc1.z})`);
+    world7.sendMessage(`\xA76[test] loc2: (${loc2.x}, ${loc2.y}, ${loc2.z})`);
   }
   return loc1.x === loc2.x && loc1.y === loc2.y && loc1.z === loc2.z;
 }
@@ -3782,14 +4827,22 @@ var Mission1StageManager = class {
   }
   /** ゲーム全体の処理 */
   async runGame(player) {
-    const movement = player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory2.Movement);
+    const movement = player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory4.Movement);
+    const previousCoordinates = world8.gameRules.showCoordinates;
     try {
+      missionCoordinates(this.lv !== "lv1");
+      if (this.lv === "lv1") hideCarpets();
       await this.play(player);
     } finally {
+      missionCoordinates(previousCoordinates);
       if (player.isValid) {
-        player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, movement);
+        player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, movement);
         player.stopMusic();
         setActionBar(player, "");
+      }
+      if (this.lv === "lv1") {
+        restoreStage();
+        restoreCarpets();
       }
     }
   }
@@ -3803,20 +4856,25 @@ var Mission1StageManager = class {
         return;
       }
     }
-    this.initialize(player);
+    this.initialize();
     if (this.survivals === void 0 || this.deaths === void 0) {
       throw new Error("[Mission1StageManager runGame] \u521D\u671F\u5316\u5931\u6557");
     }
     broadcastTitle("\xA76\u30B2\u30FC\u30E0\u30B9\u30BF\u30FC\u30C8\uFF01\uFF01");
-    player.playMusic("edu.mission1_bgm", { loop: true });
-    await system4.waitTicks(30);
+    await stopBeforeMission(player);
+    if (isStopping() || !player.isValid) return;
+    playBgm(player, "edu.mission1_bgm");
+    await system9.waitTicks(30);
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
     while (this.survivals <= rule.requiredSurvivals) {
       const resultRound = await this.runRound(player);
+      if (isStopping()) return;
       if (resultRound) {
         broadcastTitle(`\xA7a${this.survivals}\u304B\u3044\u3081\u30AF\u30EA\u30A2\uFF01`);
         player.playSound("edu.good");
-        await system4.waitTicks(20);
+        await system9.waitTicks(20);
+        if (isStopping()) return;
         if (!player.isValid) throw new Error("Player left");
         this.survivals++;
       } else {
@@ -3830,7 +4888,8 @@ var Mission1StageManager = class {
           broadcastTitle("\xA7b\u3056\u3093\u306D\u3093\u30FB\u30FB\u30FB");
           player.playSound("edu.miss");
           systemMessage(`[Mission1StageManager runGame] ${this.deaths}\u56DE\u6B7B\u4EA1`);
-          await system4.waitTicks(20);
+          await system9.waitTicks(20);
+          if (isStopping()) return;
           if (!player.isValid) throw new Error("Player left");
         }
       }
@@ -3845,13 +4904,10 @@ var Mission1StageManager = class {
     return mission1Config[this.lv];
   }
   /** 初期化 */
-  initialize(player) {
-    const { spawnPointRoom } = this.getData();
-    const dLoc = convertToDLoc(player.dimension, spawnPointRoom);
+  initialize() {
     this.correctPos = void 0;
     this.survivals = 1;
     this.deaths = 0;
-    player.setSpawnPoint(dLoc);
   }
   /** 固定ステージを開始時に一度だけ調べる。階段や頭上の狭い場所を除く。 */
   scanFloors(player) {
@@ -3963,14 +5019,15 @@ var Mission1StageManager = class {
       this.chooseRandomLoc();
       await this.setStartPosition(player);
     }
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, false);
+    player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, false);
     const correctText = this.makeCorrectPosText();
     broadcastTitle(correctText, `${rule.timeLimitSeconds}\u3073\u3087\u3046\u3044\u306A\u3044\u306B\u305F\u3069\u308A\u3064\u3053\u3046`);
     setActionBar(player, correctText);
-    await system4.waitTicks(60);
+    await system9.waitTicks(60);
+    if (isStopping()) return false;
     if (!player.isValid) throw new Error("Player left");
     broadcastTitle("\xA76\u30B9\u30BF\u30FC\u30C8\uFF01");
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, true);
+    player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, true);
     let currentSeconds = 0;
     while (currentSeconds < rule.timeLimitSeconds) {
       const timeLeft = rule.timeLimitSeconds - currentSeconds;
@@ -3979,7 +5036,8 @@ var Mission1StageManager = class {
         player.playSound("edu.switch");
       }
       currentSeconds++;
-      await system4.waitTicks(20);
+      await system9.waitTicks(20);
+      if (isStopping()) return false;
       if (!player.isValid) throw new Error("Player left");
     }
     return this.check(player);
@@ -3998,8 +5056,9 @@ var Mission1StageManager = class {
     if (this.lv !== "lv3") player.teleport(tpPos);
     broadcastTitle("\xA7c\xA7l\u30B2\u30FC\u30E0\u30AA\u30FC\u30D0\u30FC\u30FB\u30FB\u30FB");
     player.playSound("edu.game_over");
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, false);
-    await system4.waitTicks(40);
+    player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, false);
+    await system9.waitTicks(40);
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
     if (this.lv === "lv3") {
       player.playMusic("edu.alert");
@@ -4014,6 +5073,7 @@ var Mission1StageManager = class {
     const index = Math.floor(Math.random() * effects.length);
     player.playMusic("edu.alert");
     await effects[index]();
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
     player.stopMusic();
   }
@@ -4021,20 +5081,22 @@ var Mission1StageManager = class {
   async playLavaEffect(player) {
     const { stageOrigin, stageOffset } = this.getData();
     const originBelow = offset(stageOrigin, { x: 0, y: -1, z: 0 });
-    const offsetBelow = offset(stageOffset, { x: 0, y: -1, z: 0 });
     broadcastTitle("\xA7c\u30DE\u30B0\u30DE\u3060\uFF01\uFF01");
     const volume = makeBlockVolume(stageOrigin, stageOffset);
-    const volumeBelow = makeBlockVolume(originBelow, offsetBelow);
+    const volumeBelow = makeBlockVolume(originBelow, stageOffset);
     const dimension = player.dimension;
-    dimension.fillBlocks(volumeBelow, MinecraftBlockTypes.Lava);
+    backupStage(this.lv, true);
     try {
+      dimension.fillBlocks(volumeBelow, MinecraftBlockTypes.Lava);
       dimension.fillBlocks(volume, MinecraftBlockTypes.Air);
-      player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, true);
-      await system4.waitTicks(40);
-      if (player.isValid) player.applyDamage(200, { cause: EntityDamageCause.lava });
+      player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, true);
+      await system9.waitTicks(40);
+      if (player.isValid && !isStopping()) player.applyDamage(200, { cause: EntityDamageCause.lava });
+      if (player.isValid && (player.getComponent("minecraft:health")?.currentValue ?? 0) > 0 && player.location.y < stageOrigin.y + 1) {
+        player.teleport(this.getData().spawnPointRoom);
+      }
     } finally {
-      const volumeFix = makeBlockVolume(stageOrigin, offsetBelow);
-      dimension.fillBlocks(volumeFix, MinecraftBlockTypes.ChiseledStoneBricks);
+      restoreStage();
     }
   }
   /** 金床を使った失敗演出 */
@@ -4042,10 +5104,10 @@ var Mission1StageManager = class {
     const { stageOrigin, stageOffset } = this.getData();
     const startAbove = offset(stageOrigin, { x: 0, y: 6, z: 0 });
     const dimension = player.dimension;
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, false);
+    player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, false);
     broadcastTitle("\xA7c\u91D1\u5E8A\u3060\uFF01\uFF01");
-    await system4.waitTicks(20);
-    if (!player.isValid) return;
+    await system9.waitTicks(20);
+    if (!player.isValid || isStopping()) return;
     let hit;
     const impact = new Promise((resolve) => {
       hit = resolve;
@@ -4053,37 +5115,37 @@ var Mission1StageManager = class {
     const handler = (event) => {
       if (event.hurtEntity.id === player.id && event.damageSource.cause === EntityDamageCause.anvil) hit();
     };
+    backupStage(this.lv, false);
     try {
-      world3.afterEvents.entityHurt.subscribe(handler);
+      world8.afterEvents.entityHurt.subscribe(handler);
       try {
         dimension.fillBlocks(makeBlockVolume(startAbove, stageOffset), MinecraftBlockTypes.Anvil);
-        await Promise.race([impact, system4.waitTicks(60)]);
+        await Promise.race([impact, system9.waitTicks(60)]);
       } finally {
-        world3.afterEvents.entityHurt.unsubscribe(handler);
+        world8.afterEvents.entityHurt.unsubscribe(handler);
       }
-      if (!player.isValid) return;
-      player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, true);
+      if (!player.isValid || isStopping()) return;
+      player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, true);
       player.applyDamage(200, { cause: EntityDamageCause.anvil });
-      await system4.waitTicks(20);
+      await system9.waitTicks(20);
+      if (isStopping()) return;
       if (!player.isValid) throw new Error("Player left");
     } finally {
-      const startFix = offset(stageOrigin, { x: 0, y: 1, z: 0 });
-      const volumeFix = makeBlockVolume(startFix, { x: 8, y: 3, z: 8 });
-      dimension.fillBlocks(volumeFix, MinecraftBlockTypes.Air, {
-        blockFilter: { includeTypes: [MinecraftBlockTypes.Anvil] }
-      });
+      restoreStage();
     }
   }
   async playExplosionEffect(player) {
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory2.Movement, true);
+    player.inputPermissions.setPermissionCategory(InputPermissionCategory4.Movement, true);
     broadcastTitle("\xA7c\u3070\u304F\u306F\u3064\u3059\u308B\u30FC\uFF01\uFF01");
-    await system4.waitTicks(40);
+    await system9.waitTicks(40);
+    if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
     const countdown = [3, 2, 1];
     for (const num of countdown) {
       broadcastTitle(`\xA7c${num}`);
       player.playSound("edu.switch");
-      await system4.waitTicks(20);
+      await system9.waitTicks(20);
+      if (isStopping()) return;
       if (!player.isValid) throw new Error("Player left");
     }
     broadcastTitle("");
@@ -4095,13 +5157,28 @@ var Mission1StageManager = class {
     broadcastTitle("\xA7a\u30B2\u30FC\u30E0\u30AF\u30EA\u30A2\uFF01\uFF01");
     player.playSound("edu.clear");
     player.spawnParticle("edu:snowman", player.location);
+    await system9.waitTicks(106);
   }
 };
 
 // scripts/missions/mission2/mission2Manager.ts
-import { system as system7 } from "@minecraft/server";
+import { system as system12 } from "@minecraft/server";
 
 // scripts/config/mission2Config.ts
+var colors = ["blue", "green", "red", "yellow"];
+var gifts = colors.flatMap(
+  (wrappingColor) => colors.filter((c) => c !== wrappingColor).map((ribbonColor) => ({ id: wrappingColor + "-" + ribbonColor, wrappingColor, ribbonColor }))
+);
+var pairs = gifts.map(({ wrappingColor, ribbonColor }) => ({ wrappingColor, ribbonColor }));
+function compound(operator, negate) {
+  return pairs.map(({ wrappingColor, ribbonColor }) => ({
+    operator,
+    conditions: [
+      negate === "wrapping" ? { not: { wrappingColor } } : { wrappingColor },
+      negate === "ribbon" ? { not: { ribbonColor } } : { ribbonColor }
+    ]
+  }));
+}
 var Mission2Config = {
   dimensionId: "overworld",
   // エンティティID
@@ -4132,31 +5209,16 @@ var Mission2Config = {
       drop: { x: -777, y: 35.5, z: 746.5 }
     }
   },
-  // レベルごとの出題条件
   rules: {
-    // Lv.1：単一条件
-    lv1: [{ wrappingColor: "red" }, { wrappingColor: "blue" }, { ribbonColor: "yellow" }, { ribbonColor: "green" }],
-    // Lv.2：AND条件
-    lv2: [
-      {
-        operator: "AND",
-        conditions: [{ wrappingColor: "red" }, { ribbonColor: "yellow" }]
-      },
-      {
-        operator: "AND",
-        conditions: [{ wrappingColor: "blue" }, { ribbonColor: "green" }]
-      }
-    ],
-    // Lv.3：AND / OR条件
+    lv1: colors.flatMap((color) => [{ wrappingColor: color }, { ribbonColor: color }]),
+    lv2: compound("AND"),
     lv3: [
-      {
-        operator: "OR",
-        conditions: [{ wrappingColor: "red" }, { ribbonColor: "yellow" }]
-      },
-      {
-        operator: "AND",
-        conditions: [{ wrappingColor: "blue" }, { ribbonColor: "green" }]
-      }
+      ...compound("AND"),
+      ...compound("OR"),
+      ...compound("AND", "wrapping"),
+      ...compound("OR", "ribbon"),
+      ...compound("AND", "ribbon"),
+      ...compound("OR", "wrapping")
     ]
   },
   // クリア基準
@@ -4171,71 +5233,18 @@ var Mission2Config = {
       targetScore: 1200
     }
   },
-  // 動作確認用の仮データ
-  gifts: {
-    lv1: [
-      {
-        id: "red-yellow",
-        wrappingColor: "red",
-        ribbonColor: "yellow"
-      },
-      {
-        id: "blue-yellow",
-        wrappingColor: "blue",
-        ribbonColor: "yellow"
-      },
-      {
-        id: "yellow-red",
-        wrappingColor: "blue",
-        ribbonColor: "red"
-      }
-    ],
-    lv2: [
-      {
-        id: "red-yellow",
-        wrappingColor: "red",
-        ribbonColor: "yellow"
-      },
-      {
-        id: "blue-yellow",
-        wrappingColor: "blue",
-        ribbonColor: "yellow"
-      },
-      {
-        id: "yellow-red",
-        wrappingColor: "blue",
-        ribbonColor: "red"
-      }
-    ],
-    lv3: [
-      {
-        id: "red-yellow",
-        wrappingColor: "red",
-        ribbonColor: "yellow"
-      },
-      {
-        id: "blue-yellow",
-        wrappingColor: "blue",
-        ribbonColor: "yellow"
-      },
-      {
-        id: "yellow-red",
-        wrappingColor: "blue",
-        ribbonColor: "red"
-      }
-    ]
-  }
+  gifts
 };
 
 // scripts/missions/mission2/craneManager.ts
-import { system as system5, world as world4 } from "@minecraft/server";
+import { system as system10, world as world9 } from "@minecraft/server";
 var CraneManager = class {
   constructor() {
     this.moving = false;
   }
   /** クレーンをスポーンさせる */
   spawn() {
-    const dimension = world4.getDimension(Mission2Config.dimensionId);
+    const dimension = world9.getDimension(Mission2Config.dimensionId);
     this.remove();
     this.crane = dimension.spawnEntity(Mission2Config.craneEntityId, Mission2Config.craneStartPosition);
     this.crane.addTag("mission2_crane");
@@ -4323,7 +5332,7 @@ var CraneManager = class {
       destination: target.destination
     }));
     for (let tick = 1; tick <= durationTicks; tick++) {
-      await system5.waitTicks(1);
+      await system10.waitTicks(1);
       const t = tick / durationTicks;
       for (const target of moveLocations) {
         if (!target.entity.isValid) {
@@ -4345,7 +5354,7 @@ var CraneManager = class {
       return;
     }
     this.crane.playAnimation("open_arm");
-    await system5.waitTicks(animationTicks);
+    await system10.waitTicks(animationTicks);
   }
   /** クレーンのアームを閉じるアニメーション */
   async closeArm(animationTicks = 20) {
@@ -4354,12 +5363,12 @@ var CraneManager = class {
       return;
     }
     this.crane.playAnimation("close_arm");
-    await system5.waitTicks(animationTicks);
+    await system10.waitTicks(animationTicks);
   }
 };
 
 // scripts/missions/mission2/giftManager.ts
-import { system as system6, world as world5 } from "@minecraft/server";
+import { system as system11, world as world10 } from "@minecraft/server";
 
 // scripts/config/gameConfig.ts
 var GiftType = {
@@ -4379,25 +5388,34 @@ var GiftType = {
 
 // scripts/missions/mission2/giftManager.ts
 var GiftManager = class {
-  /** レベルに応じてランダムな見た目のプレゼントをスポーンさせる */
-  spawn(lv) {
-    const gifts = Mission2Config.gifts[lv];
-    if (gifts.length === 0) {
-      systemMessage(`[GiftManager spawn] \u30EC\u30D9\u30EB${lv}\u306E\u30D7\u30EC\u30BC\u30F3\u30C8\u5B9A\u7FA9\u304C\u3042\u308A\u307E\u305B\u3093`);
-      throw new Error("Gift definition is empty.");
-    }
-    const randomIndex = Math.floor(Math.random() * gifts.length);
-    const definition = gifts[randomIndex];
+  constructor() {
+    this.balance = 0;
+    this.streak = 0;
+    this.bags = [[], []];
+  }
+  // 左右の差は最大2問、同じ側の連続は最大3問。各側の候補を重複なしで抽選。
+  draw(rule) {
+    const yes = this.streak >= 3 ? !this.last : this.balance >= 2 ? false : this.balance <= -2 ? true : Math.random() < 0.5;
+    this.balance += yes ? 1 : -1;
+    this.streak = this.last === yes ? this.streak + 1 : 1;
+    this.last = yes;
+    const bag = this.bags[Number(yes)];
+    if (!bag.length) bag.push(...Mission2Config.gifts.filter((g) => this.evaluateCondition(g, rule) === yes));
+    if (!bag.length) throw new Error("No matching gift for sorting rule");
+    return bag.splice(Math.floor(Math.random() * bag.length), 1)[0];
+  }
+  spawn(rule) {
+    const definition = this.draw(rule);
     const typeId = Mission2Config.giftEntityId;
-    const dimension = world5.getDimension(Mission2Config.dimensionId);
-    const location = Mission2Config.presentationPosition;
+    const dimension = world10.getDimension(Mission2Config.dimensionId);
+    const location2 = Mission2Config.presentationPosition;
     const colorIndex = this.getGiftColorIndex(definition);
     if (colorIndex === void 0) {
       systemMessage("[GiftManager spawn] \u8A72\u5F53\u3059\u308B\u8272\u306E\u7D44\u307F\u5408\u308F\u305B\u304C\u3042\u308A\u307E\u305B\u3093");
       throw new Error("[GiftManager spawn] \u8A72\u5F53\u3059\u308B\u8272\u306E\u7D44\u307F\u5408\u308F\u305B\u304C\u3042\u308A\u307E\u305B\u3093");
     }
     this.remove();
-    const entity = dimension.spawnEntity(typeId, location);
+    const entity = dimension.spawnEntity(typeId, location2);
     this.currentGift = { entity, definition };
     entity.setProperty("edu:gift_type", colorIndex);
     entity.addTag("mission2_gift");
@@ -4416,10 +5434,10 @@ var GiftManager = class {
   }
   /** 残存エンティティの消去 */
   cleanUp(dim) {
-    const gifts = dim.getEntities({
+    const gifts2 = dim.getEntities({
       tags: ["mission2_gift"]
     });
-    for (const gift of gifts) {
+    for (const gift of gifts2) {
       if (gift.isValid) gift.remove();
     }
   }
@@ -4440,7 +5458,7 @@ var GiftManager = class {
       systemMessage("[GiftManager startCheck] \u65E2\u306B\u76E3\u8996\u4E2D\u3067\u3059");
       return;
     }
-    this.checkId = system6.runInterval(() => {
+    this.checkId = system11.runInterval(() => {
       this.checkCollected();
     }, 5);
   }
@@ -4450,7 +5468,7 @@ var GiftManager = class {
       systemMessage("[GiftManager stopCheck] \u76E3\u8996\u306F\u3059\u3067\u306B\u7D42\u4E86\u3057\u3066\u3044\u307E\u3059");
       return;
     }
-    system6.clearRun(this.checkId);
+    system11.clearRun(this.checkId);
     this.checkId = void 0;
   }
   /** 地面に落ちたプレゼントを消す */
@@ -4471,6 +5489,7 @@ var GiftManager = class {
   }
   /** スポーンしたプレゼントの行先を評価する */
   evaluateCondition(gift, condition) {
+    if ("not" in condition) return !this.evaluateCondition(gift, condition.not);
     if ("wrappingColor" in condition) {
       return gift.wrappingColor === condition.wrappingColor;
     }
@@ -4536,7 +5555,7 @@ var GiftManager = class {
 };
 
 // scripts/missions/mission2/sortingManager.ts
-import { world as world6 } from "@minecraft/server";
+import { world as world11 } from "@minecraft/server";
 var SortingManager = class {
   constructor() {
     this.acceptingInput = false;
@@ -4577,7 +5596,7 @@ var SortingManager = class {
       this.onSortingDecided?.(player, destination, this.currentGiftData, isCorrect);
     };
     this.sortingHandler = sorting;
-    world6.afterEvents.buttonPush.subscribe(sorting);
+    world11.afterEvents.buttonPush.subscribe(sorting);
   }
   /** Mission2Managerで処理を登録する */
   setOnSortingDecided(callback) {
@@ -4610,7 +5629,7 @@ var SortingManager = class {
   stopInput() {
     this.acceptingInput = false;
     if (this.sortingHandler) {
-      world6.afterEvents.buttonPush.unsubscribe(this.sortingHandler);
+      world11.afterEvents.buttonPush.unsubscribe(this.sortingHandler);
       this.sortingHandler = void 0;
     }
   }
@@ -4624,6 +5643,7 @@ var SortingManager = class {
 
 // scripts/missions/mission2/mission2Manager.ts
 import { ActionFormData } from "@minecraft/server-ui";
+var remaining = { lv1: [], lv2: [], lv3: [] };
 var Mission2Manager = class {
   constructor(lv, onClear) {
     this.onClear = onClear;
@@ -4659,6 +5679,7 @@ var Mission2Manager = class {
     this.initialize(player);
     this.currentRule = this.selectRandomRule();
     await this.ruleExplanation(player);
+    if (isStopping()) return;
     if (!player.isValid) return;
     broadcastTitle(
       "\xA76\u30B2\u30FC\u30E0\u30B9\u30BF\u30FC\u30C8\uFF01\uFF01",
@@ -4668,10 +5689,11 @@ var Mission2Manager = class {
     this.isRunning = true;
     this.startTime = Date.now();
     player.playMusic("edu.mission2_bgm", { loop: true });
-    await system7.waitTicks(40);
+    await system12.waitTicks(40);
     if (!player.isValid) return;
     this.set(player);
     while (this.isRunning) {
+      if (isStopping()) return;
       if (this.failure) throw this.failure;
       if (!player.isValid) return;
       const elapsed = this.getElapsedTime();
@@ -4679,9 +5701,9 @@ var Mission2Manager = class {
         this.isRunning = false;
         break;
       }
-      await system7.waitTicks(20);
+      await system12.waitTicks(20);
     }
-    await this.endGame(player);
+    if (!isStopping()) await this.endGame(player);
   }
   /** 終了処理 */
   async endGame(player) {
@@ -4694,7 +5716,7 @@ var Mission2Manager = class {
     this.craneManager.remove();
     const result = this.sortingManager.getScore();
     if (result.score >= Mission2Config.result[this.lv].targetScore) this.onClear?.();
-    await system7.waitTicks(60);
+    await system12.waitTicks(60);
     if (!player.isValid) return;
     await this.playResultEffect(player, result);
   }
@@ -4710,7 +5732,7 @@ var Mission2Manager = class {
       broadcastTitle("\xA7c\xA7l\u30B2\u30FC\u30E0\u30AA\u30FC\u30D0\u30FC\u30FB\u30FB\u30FB");
       player.playSound("edu.game_over");
     }
-    await system7.waitTicks(60);
+    await system12.waitTicks(60);
     if (!player.isValid) return;
     await this.showResult(player, result);
   }
@@ -4749,12 +5771,13 @@ var Mission2Manager = class {
     broadcastChat(`${description}\u306E\u30D7\u30EC\u30BC\u30F3\u30C8\u306F\xA7l\u25CB\u306E\u3075\u304F\u308D\xA7r\u3078\u5165\u308C\u3088\u3046\uFF01`);
     broadcastChat("\u305D\u308C\u3044\u304C\u3044\u306E\u30D7\u30EC\u30BC\u30F3\u30C8\u306F\xA7l\xD7\u306E\u3075\u304F\u308D\xA7r\u3078\u5165\u308C\u3088\u3046\uFF01");
     broadcastChat("================================");
-    await system7.waitTicks(40);
+    await system12.waitTicks(40);
     if (!player.isValid) return;
     setActionBar(player, `${description}\u306E\u30D7\u30EC\u30BC\u30F3\u30C8\u3092\u25CB\u306E\u3075\u304F\u308D\u3078`);
   }
   /** 条件式を子ども向けの説明文に変換 */
   getRuleDescription(condition) {
+    if ("not" in condition) return this.getRuleDescription(condition.not) + "\u3067\u306F\u306A\u3044";
     if ("wrappingColor" in condition) {
       return `\u30E9\u30C3\u30D4\u30F3\u30B0\u304C${this.getColorName(condition.wrappingColor)}`;
     }
@@ -4790,25 +5813,21 @@ var Mission2Manager = class {
   set(player) {
     if (!this.isRunning || !player.isValid) return;
     this.craneManager.spawn();
-    const currentGift = this.giftManager.spawn(this.lv);
-    this.sortingManager.setCurrentGiftData(currentGift.definition);
     if (!this.currentRule) {
       systemMessage("[Mission2Manager set] \u51FA\u984C\u6761\u4EF6\u304C\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093");
       throw new Error("[Mission2Manager set] \u51FA\u984C\u6761\u4EF6\u304C\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093");
     }
+    const currentGift = this.giftManager.spawn(this.currentRule);
+    this.sortingManager.setCurrentGiftData(currentGift.definition);
     const isTrue = this.giftManager.evaluateCondition(currentGift.definition, this.currentRule);
     broadcastTitle("\xA7a\u305F\u3060\u3057\u3044\u30DC\u30BF\u30F3\u3092\u3048\u3089\u307C\u3046\uFF01");
     this.sortingManager.startListening(player, isTrue);
   }
   /** ゲームの正解判定ルールをランダムに選択する */
   selectRandomRule() {
-    const rules = Mission2Config.rules[this.lv];
-    if (rules.length === 0) {
-      systemMessage(`[Mission2Manager selectRandomRule] Lv.${this.lv} \u306E\u51FA\u984C\u6761\u4EF6\u304C\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002`);
-      throw new Error(`[Mission2Manager selectRandomRule] Lv.${this.lv} \u306E\u51FA\u984C\u6761\u4EF6\u304C\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002`);
-    }
-    const index = Math.floor(Math.random() * rules.length);
-    return rules[index];
+    const rules2 = remaining[this.lv];
+    if (!rules2.length) rules2.push(...Mission2Config.rules[this.lv]);
+    return rules2.splice(Math.floor(Math.random() * rules2.length), 1)[0];
   }
   // CraneManagerへわたす処理
   async onSortingDecided(player, destination, gift, isCorrect) {
@@ -4821,7 +5840,7 @@ var Mission2Manager = class {
     if (!giftData.entity.isValid) throw new Error("Gift disappeared during transport");
     this.giftManager.enablePhysics();
     this.giftManager.startCheck();
-    await system7.waitTicks(10);
+    await system12.waitTicks(10);
     if (!this.isRunning || !player.isValid) return;
     await this.craneManager.resetCranePos();
     this.set(player);
@@ -4832,313 +5851,77 @@ var Mission2Manager = class {
 import {
   ItemLockMode,
   ItemStack,
-  system as system10,
-  world as world9
+  system as system15,
+  world as world14
 } from "@minecraft/server";
 
-// scripts/config/mission3Config.ts
-var mission3Config = {
-  dimensionId: "overworld",
-  // ステージの座標
-  origin: {
-    x: 1,
-    y: 0,
-    z: 30
-  },
-  offset: {
-    x: 19,
-    y: 0,
-    z: 19
-  },
-  rules: {
-    lv1: {
-      timeLimitSeconds: 900,
-      spawnGiftCount: 10,
-      hintSettings: {
-        coordinate: 2,
-        wrapping: 1,
-        ribbon: 1
-      },
-      useOr: false,
-      useNot: false,
-      minCorrectGifts: 1,
-      maxCorrectGifts: 3,
-      scoreConfig: {
-        baseScore: 3e3,
-        mistakePenalty: 200,
-        perfectBonus: 200
-      }
-    },
-    lv2: {
-      timeLimitSeconds: 900,
-      spawnGiftCount: 20,
-      hintSettings: {
-        coordinate: 2,
-        wrapping: 1,
-        ribbon: 1
-      },
-      useOr: false,
-      useNot: true,
-      minCorrectGifts: 1,
-      maxCorrectGifts: 3,
-      scoreConfig: {
-        baseScore: 4e3,
-        mistakePenalty: 300,
-        perfectBonus: 300
-      }
-    },
-    lv3: {
-      timeLimitSeconds: 1200,
-      spawnGiftCount: 30,
-      hintSettings: {
-        wrapping: 1,
-        ribbon: 1,
-        position: 2
-      },
-      useOr: true,
-      useNot: true,
-      minCorrectGifts: 1,
-      maxCorrectGifts: 5,
-      scoreConfig: {
-        baseScore: 5e3,
-        mistakePenalty: 500,
-        perfectBonus: 500
-      }
-    }
+// scripts/missions/mission3/levelOne.ts
+var { origin: origin2, offset: offset2 } = mission3Config;
+var center = { x: origin2.x + Math.floor(offset2.x / 2), z: origin2.z + Math.floor(offset2.z / 2) };
+var colors2 = ["blue", "green", "yellow", "red"];
+function take(pool) {
+  if (!pool.length) throw new Error("Mission3 Lv1: insufficient candidates");
+  return pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+}
+function levelOneLayout() {
+  const { spawnGiftCount, minCorrectGifts } = mission3Config.rules.lv1;
+  const sx = Math.random() < 0.5 ? 1 : -1, sz = Math.random() < 0.5 ? 1 : -1;
+  const cells = [];
+  for (let x = origin2.x; x <= origin2.x + offset2.x; x++)
+    for (let z = origin2.z; z <= origin2.z + offset2.z; z++) cells.push({ x, z });
+  const pairs2 = colors2.flatMap(
+    (wrapping) => colors2.filter((c) => c !== wrapping).map((ribbon) => ({ wrapping, ribbon }))
+  );
+  const target = take(pairs2);
+  const gifts2 = [];
+  for (let id = 0; id < spawnGiftCount; id++) {
+    const dx = id === minCorrectGifts ? -sx : sx;
+    const dz = id === minCorrectGifts + 1 ? -sz : sz;
+    const pos = take(
+      cells.filter((p) => (p.x - center.x) * dx > 0 && (p.z - center.z) * dz > 0 || id >= minCorrectGifts + 4)
+    );
+    cells.splice(cells.indexOf(pos), 1);
+    let pair = target;
+    if (id === minCorrectGifts + 2) pair = take(pairs2.filter((p) => p.wrapping === target.wrapping));
+    else if (id === minCorrectGifts + 3) pair = take(pairs2.filter((p) => p.ribbon === target.ribbon));
+    else if (id >= minCorrectGifts + 4) pair = take(pairs2);
+    gifts2.push({ id, ...pos, ...pair });
   }
-};
-var hintConfig = {
-  coordinate: [
-    {
-      id: "coordinate_x",
+  return gifts2;
+}
+function levelOneQuestion(context) {
+  const target = context.gifts[0];
+  const hints = [];
+  for (const axis of ["x", "z"]) {
+    const n = center[axis], greater = target[axis] > n;
+    hints.push({
+      id: (greater ? "greater_" : "less_") + axis,
       category: "coordinate",
-      create: (context) => {
-        const xValues = context.gifts.map((gift) => gift.x);
-        const xValue = xValues[Math.floor(Math.random() * xValues.length)];
-        return {
-          text: `x\u3056\u3072\u3087\u3046\u306F${xValue}\u3067\u3059`,
-          notText: `x\u3056\u3072\u3087\u3046\u306F${xValue}\u3067\u306F\u3042\u308A\u307E\u305B\u3093`,
-          evaluate: (gift) => gift.x === xValue
-        };
-      }
-    },
-    {
-      id: "coordinate_z",
-      category: "coordinate",
-      create: (context) => {
-        const zValues = context.gifts.map((gift) => gift.z);
-        const zValue = zValues[Math.floor(Math.random() * zValues.length)];
-        return {
-          text: `z\u3056\u3072\u3087\u3046\u306F${zValue}\u3067\u3059`,
-          notText: `z\u3056\u3072\u3087\u3046\u306F${zValue}\u3067\u306F\u3042\u308A\u307E\u305B\u3093`,
-          evaluate: (gift) => gift.z === zValue
-        };
-      }
-    },
-    {
-      id: "greater_x",
-      category: "coordinate",
-      create: (context) => {
-        const { origin, offset: offset2 } = context;
-        const x = origin.x + offset2.x / 2;
-        return {
-          text: `x\u3056\u3072\u3087\u3046\u306F${x}\u3088\u308A\u304A\u304A\u304D\u3044\u3067\u3059`,
-          notText: `x\u3056\u3072\u3087\u3046\u306F${x}\u3088\u308A\u304A\u304A\u304D\u304F\u3042\u308A\u307E\u305B\u3093`,
-          evaluate: (gift) => gift.x > x
-        };
-      }
-    },
-    {
-      id: "greater_z",
-      category: "coordinate",
-      create: (context) => {
-        const { origin, offset: offset2 } = context;
-        const z = origin.z + offset2.z / 2;
-        return {
-          text: `z\u3056\u3072\u3087\u3046\u306F${z}\u3088\u308A\u304A\u304A\u304D\u3044\u3067\u3059`,
-          notText: `z\u3056\u3072\u3087\u3046\u306F${z}\u3088\u308A\u304A\u304A\u304D\u304F\u3042\u308A\u307E\u305B\u3093`,
-          evaluate: (gift) => gift.z > z
-        };
-      }
-    }
-  ],
-  wrapping: [
-    {
-      id: "wrapping_blue",
-      category: "wrapping",
-      create: (context) => {
-        return {
-          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u3059",
-          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.wrapping === "blue"
-        };
-      }
-    },
-    {
-      id: "wrapping_green",
-      category: "wrapping",
-      create: (context) => {
-        return {
-          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u3059",
-          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.wrapping === "green"
-        };
-      }
-    },
-    {
-      id: "wrapping_red",
-      category: "wrapping",
-      create: (context) => {
-        return {
-          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u3059",
-          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.wrapping === "red"
-        };
-      }
-    },
-    {
-      id: "wrapping_yellow",
-      category: "wrapping",
-      create: (context) => {
-        return {
-          text: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u3059",
-          notText: "\u30E9\u30C3\u30D4\u30F3\u30B0\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.wrapping === "yellow"
-        };
-      }
-    }
-  ],
-  ribbon: [
-    {
-      id: "ribbon_blue",
-      category: "ribbon",
-      create: (context) => {
-        return {
-          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u3059",
-          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.ribbon === "blue"
-        };
-      }
-    },
-    {
-      id: "ribbon_green",
-      category: "ribbon",
-      create: (context) => {
-        return {
-          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u3059",
-          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u307F\u3069\u308A\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.ribbon === "green"
-        };
-      }
-    },
-    {
-      id: "ribbon_red",
-      category: "ribbon",
-      create: (context) => {
-        return {
-          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u3059",
-          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u3042\u304B\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.ribbon === "red"
-        };
-      }
-    },
-    {
-      id: "ribbon_yellow",
-      category: "ribbon",
-      create: (context) => {
-        return {
-          text: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u3059",
-          notText: "\u30EA\u30DC\u30F3\u306E\u3044\u308D\u306F\u304D\u3044\u308D\u3067\u306F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.ribbon === "yellow"
-        };
-      }
-    }
-  ],
-  position: [
-    {
-      id: "greater_tree_x",
-      category: "position",
-      create: (context) => {
-        const tree = context.landmarks["edu:christmas_tree_red"];
-        return {
-          text: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
-          notText: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.x > tree.location.x
-        };
-      }
-    },
-    {
-      id: "greater_tree_z",
-      category: "position",
-      create: (context) => {
-        const tree = context.landmarks["edu:christmas_tree_red"];
-        return {
-          text: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
-          notText: "\u30AF\u30EA\u30B9\u30DE\u30B9\u30C4\u30EA\u30FC\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.z > tree.location.z
-        };
-      }
-    },
-    {
-      id: "greater_snowman_x",
-      category: "position",
-      create: (context) => {
-        const snowman = context.landmarks["edu:snowman"];
-        return {
-          text: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
-          notText: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.x > snowman.location.x
-        };
-      }
-    },
-    {
-      id: "greater_snowman_z",
-      category: "position",
-      create: (context) => {
-        const snowman = context.landmarks["edu:snowman"];
-        return {
-          text: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
-          notText: "\u3086\u304D\u3060\u308B\u307E\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.z > snowman.location.z
-        };
-      }
-    },
-    {
-      id: "greater_bear_x",
-      category: "position",
-      create: (context) => {
-        const bear = context.landmarks["edu:stuffed_bear"];
-        return {
-          text: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
-          notText: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082x\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.x > bear.location.x
-        };
-      }
-    },
-    {
-      id: "greater_bear_z",
-      category: "position",
-      create: (context) => {
-        const bear = context.landmarks["edu:stuffed_bear"];
-        return {
-          text: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u3044\u3067\u3059",
-          notText: "\u304F\u307E\u306E\u306C\u3044\u3050\u308B\u307F\u3088\u308A\u3082z\u3056\u3072\u3087\u3046\u304C\u5927\u304D\u304F\u3042\u308A\u307E\u305B\u3093",
-          evaluate: (gift) => gift.z > bear.location.z
-        };
-      }
-    }
-  ]
-};
+      text: axis + "\u3056\u3072\u3087\u3046\u306F" + n + "\u3088\u308A" + (greater ? "\u304A\u304A\u304D\u3044\u3067\u3059" : "\u3061\u3044\u3055\u3044\u3067\u3059"),
+      evaluate: (g) => greater ? g[axis] > n : g[axis] < n
+    });
+  }
+  for (const category of ["wrapping", "ribbon"]) {
+    const hint = hintConfig[category].find((h) => h.id === category + "_" + target[category]);
+    if (!hint) throw new Error("Mission3 Lv1: missing color hint");
+    const { text, evaluate } = hint.create(context);
+    hints.push({ id: hint.id, category, text, evaluate });
+  }
+  const correctGiftIds = context.gifts.filter((g) => hints.every((h) => h.evaluate(g))).map((g) => g.id);
+  if (correctGiftIds.length !== mission3Config.rules.lv1.minCorrectGifts)
+    throw new Error("Mission3 Lv1: invalid layout");
+  return { hints, correctGiftIds };
+}
 
 // scripts/missions/mission3/giftManager.ts
-import { system as system9, world as world7 } from "@minecraft/server";
+import { system as system14, world as world12 } from "@minecraft/server";
 
 // scripts/utils/effect.ts
-import { system as system8 } from "@minecraft/server";
+import { system as system13 } from "@minecraft/server";
 function showHintEffect(player, entity, durationTicks = 40) {
   let tick = 0;
-  const intervalId = system8.runInterval(() => {
-    if (!entity.isValid || !player.isValid || ++tick >= durationTicks) system8.clearRun(intervalId);
+  const intervalId = system13.runInterval(() => {
+    if (!entity.isValid || !player.isValid || ++tick >= durationTicks) system13.clearRun(intervalId);
     if (!entity.isValid || !player.isValid) return;
     const pos = entity.location;
     for (let deg = 0; deg < 360; deg += 45) {
@@ -5159,8 +5942,8 @@ var GiftManager2 = class {
     systemMessage(`[GiftManager spawnGifts] \u30B9\u30DD\u30FC\u30F3\u51E6\u7406`);
     this.removeGifts();
     const giftCount = mission3Config.rules[lv].spawnGiftCount;
-    const gifts = [];
-    this.gifts = gifts;
+    const gifts2 = [];
+    this.gifts = gifts2;
     const maxCount = (mission3Config.offset.x + 1) * (mission3Config.offset.z + 1);
     if (giftCount > maxCount) {
       systemMessage(
@@ -5168,15 +5951,17 @@ var GiftManager2 = class {
       );
       throw new Error("[GiftManager spawnGifts] \u30D7\u30EC\u30BC\u30F3\u30C8\u306E\u914D\u7F6E\u53EF\u80FD\u6570\u3092\u8D85\u3048\u3066\u3044\u307E\u3059");
     }
+    const plan = lv === "lv1" ? levelOneLayout() : void 0;
     const cells = Array.from({ length: maxCount }, (_, index) => index);
     const width = mission3Config.offset.x + 1;
     for (let i = 0; i < giftCount; i++) {
+      const planned = plan?.[i];
       const [cell] = cells.splice(Math.floor(Math.random() * cells.length), 1);
-      const x = Math.floor(mission3Config.origin.x + cell % width);
-      const z = Math.floor(mission3Config.origin.z + Math.floor(cell / width));
-      const colors = ["blue", "green", "red", "yellow"];
-      const wrapping = colors.splice(Math.floor(Math.random() * colors.length), 1)[0];
-      const ribbon = colors[Math.floor(Math.random() * colors.length)];
+      const x = planned?.x ?? Math.floor(mission3Config.origin.x + cell % width);
+      const z = planned?.z ?? Math.floor(mission3Config.origin.z + Math.floor(cell / width));
+      const colors3 = ["blue", "green", "red", "yellow"];
+      const wrapping = planned?.wrapping ?? colors3.splice(Math.floor(Math.random() * colors3.length), 1)[0];
+      const ribbon = planned?.ribbon ?? colors3[Math.floor(Math.random() * colors3.length)];
       const giftTypeIndex = this.getGiftColorIndex(wrapping, ribbon);
       systemMessage(`[GiftManager spawnGifts] \u9078\u629E\u3057\u305F\u8272: (wrapping: ${wrapping}, ribbon: ${ribbon})`);
       if (giftTypeIndex === void 0) {
@@ -5188,12 +5973,12 @@ var GiftManager2 = class {
         );
       }
       try {
-        const giftEntity = world7.getDimension(mission3Config.dimensionId).spawnEntity("edu:gift_box", { x, y: mission3Config.origin.y, z });
+        const giftEntity = world12.getDimension(mission3Config.dimensionId).spawnEntity("edu:gift_box", { x, y: mission3Config.origin.y, z });
         giftEntity.addTag("mission3_gift");
         giftEntity.setProperty("edu:gift_type", giftTypeIndex);
         giftEntity.triggerEvent("edu:physics_enabled");
         giftEntity.addTag(`mission3_gift_${this.gifts.length}`);
-        gifts.push({
+        gifts2.push({
           id: this.gifts.length,
           x,
           z,
@@ -5205,11 +5990,11 @@ var GiftManager2 = class {
         throw new Error(`[GiftManager spawnGifts] error: ${error}`);
       }
     }
-    return gifts;
+    return gifts2;
   }
   /** フィールドに存在するプレゼントを削除する   */
   removeGifts() {
-    world7.getDimension(mission3Config.dimensionId).getEntities({ tags: ["mission3_gift"] }).forEach((entity) => {
+    world12.getDimension(mission3Config.dimensionId).getEntities({ tags: ["mission3_gift"] }).forEach((entity) => {
       if (entity.isValid) {
         entity.remove();
       }
@@ -5232,7 +6017,7 @@ var GiftManager2 = class {
    * Giftに対応するエンティティを取得する
    */
   getGiftEntity(giftId) {
-    return world7.getDimension(mission3Config.dimensionId).getEntities({ tags: [`mission3_gift_${giftId}`] })[0];
+    return world12.getDimension(mission3Config.dimensionId).getEntities({ tags: [`mission3_gift_${giftId}`] })[0];
   }
   /**
    * IDからGiftを取得する
@@ -5262,7 +6047,7 @@ var GiftManager2 = class {
     }
     giftEntity.playAnimation("open_box");
     showHintEffect(player, giftEntity, 10);
-    await system9.waitTicks(durationTicks);
+    await system14.waitTicks(durationTicks);
   }
   getGiftColorIndex(wrapping, ribbon) {
     return GiftType[`${wrapping.toUpperCase()}_${ribbon.toUpperCase()}`];
@@ -5279,6 +6064,7 @@ var HintGenerator = class {
    * レベルに応じた問題を生成する
    */
   generate(lv, context) {
+    if (lv === "lv1") return levelOneQuestion(context);
     const settings = mission3Config.rules[lv].hintSettings;
     const useOr = mission3Config.rules[lv].useOr;
     const useNot = mission3Config.rules[lv].useNot;
@@ -5387,23 +6173,23 @@ var HintGenerator = class {
 };
 
 // scripts/missions/mission3/landmarkManager.ts
-import { world as world8 } from "@minecraft/server";
+import { world as world13 } from "@minecraft/server";
 var LandmarkManager = class {
   constructor() {
     this.landmarkTypes = ["edu:christmas_tree_red", "edu:snowman", "edu:stuffed_bear"];
   }
   /** ランダムな位置にランドマークを生成 */
-  spawnLandmarks(gifts) {
+  spawnLandmarks(gifts2) {
     this.removeLandmarks();
     const landmarks = {};
     this.landmarks = landmarks;
-    const { origin, offset: offset2 } = mission3Config;
+    const { origin: origin3, offset: offset3 } = mission3Config;
     let locations = [];
-    for (let x = origin.x; x <= origin.x + offset2.x; x++) {
-      for (let z = origin.z; z <= origin.z + offset2.z; z++) {
-        const isOccupied = gifts.some((gift) => x === gift.x && z === gift.z);
+    for (let x = origin3.x; x <= origin3.x + offset3.x; x++) {
+      for (let z = origin3.z; z <= origin3.z + offset3.z; z++) {
+        const isOccupied = gifts2.some((gift) => x === gift.x && z === gift.z);
         if (isOccupied) continue;
-        locations.push({ x, y: origin.y, z });
+        locations.push({ x, y: origin3.y, z });
       }
     }
     const landmarkCount = this.landmarkTypes.length;
@@ -5413,13 +6199,13 @@ var LandmarkManager = class {
     }
     for (const type of this.landmarkTypes) {
       try {
-        const location = locations.splice(Math.floor(Math.random() * locations.length), 1)[0];
-        const entity = world8.getDimension(mission3Config.dimensionId).spawnEntity(type, location);
+        const location2 = locations.splice(Math.floor(Math.random() * locations.length), 1)[0];
+        const entity = world13.getDimension(mission3Config.dimensionId).spawnEntity(type, location2);
         entity.addTag("mission3_landmark");
         entity.addTag(`mission3_landmark_${type.replace(":", "_")}`);
         landmarks[type] = {
           typeId: type,
-          location
+          location: location2
         };
       } catch (error) {
         systemMessage(`[LandmarkManager spawnLandmarks] error: ${error}`);
@@ -5430,7 +6216,7 @@ var LandmarkManager = class {
   }
   /** エンティティを削除する */
   removeLandmarks() {
-    const entities = world8.getDimension(mission3Config.dimensionId).getEntities({ tags: ["mission3_landmark"] });
+    const entities = world13.getDimension(mission3Config.dimensionId).getEntities({ tags: ["mission3_landmark"] });
     for (const entity of entities) {
       if (entity.isValid) {
         entity.remove();
@@ -5455,7 +6241,7 @@ var LandmarkManager = class {
   getLandmarkEntity(typeId) {
     if (!this.landmarks?.[typeId]) return void 0;
     const tag = `mission3_landmark_${typeId.replace(":", "_")}`;
-    const entity = world8.getDimension(mission3Config.dimensionId).getEntities({ tags: [tag] })[0];
+    const entity = world13.getDimension(mission3Config.dimensionId).getEntities({ tags: [tag] })[0];
     if (!entity) {
       systemMessage(`[LandmarkManager getLandmarkEntity] \u30E9\u30F3\u30C9\u30DE\u30FC\u30AF\u306E\u30A8\u30F3\u30C6\u30A3\u30C6\u30A3\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093: typeId=${typeId}`);
     }
@@ -5486,9 +6272,13 @@ var Mission3Manager = class {
     this.hintGenerator = new HintGenerator();
   }
   async runGame(player) {
+    const previousCoordinates = world14.gameRules.showCoordinates;
     try {
+      missionCoordinates(true);
+      player.teleport(mission3Config.start);
       await this.play(player);
     } finally {
+      missionCoordinates(previousCoordinates);
       this.isRunning = false;
       setActionBar(player, "");
       this.reset(player);
@@ -5498,18 +6288,21 @@ var Mission3Manager = class {
     systemMessage(`[Mission3Manager runGame] \u30B2\u30FC\u30E0\u958B\u59CB`);
     this.reset(player);
     this.isRunning = true;
-    const gifts = this.giftManager.spawnGifts(this.lv);
-    const landmarks = this.lv === "lv3" ? this.landmarkManager.spawnLandmarks(gifts) : {};
+    const gifts2 = this.giftManager.spawnGifts(this.lv);
+    const landmarks = this.lv === "lv3" ? this.landmarkManager.spawnLandmarks(gifts2) : {};
     const hintContext = {
       origin: mission3Config.origin,
       offset: mission3Config.offset,
-      gifts,
+      gifts: gifts2,
       landmarks
     };
     this.question = this.hintGenerator.generate(this.lv, hintContext);
     if (!this.question) throw new Error("Mission3: \u554F\u984C\u3092\u751F\u6210\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");
     this.question.correctGiftIds.forEach((id) => this.correctGiftIds.add(id));
     broadcastTitle("\xA76\u30B2\u30FC\u30E0\u30B9\u30BF\u30FC\u30C8\uFF01", "\u30D2\u30F3\u30C8\u306B\u3042\u3046\u30D7\u30EC\u30BC\u30F3\u30C8\u3092\u305C\u3093\u3076\u307F\u3064\u3051\u3088\u3046\uFF01");
+    await stopBeforeMission(player);
+    if (isStopping() || !player.isValid) return;
+    playBgm(player, "edu.mission3_bgm");
     player.playSound("edu.gong_start");
     this.startListeningOnUse();
     this.startListeningOnInteract();
@@ -5523,6 +6316,7 @@ var Mission3Manager = class {
       this.wake = resolve;
     });
     while (this.isRunning) {
+      if (isStopping()) return;
       if (!player.isValid) return;
       const elapsed = this.getElapsedTime();
       const timeLimit = mission3Config.rules[this.lv].timeLimitSeconds;
@@ -5530,20 +6324,21 @@ var Mission3Manager = class {
         this.isRunning = false;
         break;
       }
-      const remaining = Math.floor(timeLimit - elapsed);
-      if (remaining === 120) {
+      const remaining2 = Math.floor(timeLimit - elapsed);
+      if (remaining2 === 120) {
         broadcastTitle("\xA7c\u306E\u3053\u308A2\u3075\u3093\uFF01");
       }
-      if (remaining === 60) {
+      if (remaining2 === 60) {
         broadcastTitle("\xA7c\u306E\u3053\u308A1\u3075\u3093\uFF01");
       }
-      systemMessage(`remaining: ${remaining}`);
-      await Promise.race([system10.waitTicks(20), finished]);
+      systemMessage(`remaining: ${remaining2}`);
+      await Promise.race([system15.waitTicks(20), finished]);
     }
+    if (isStopping()) return;
     if (this.failure) throw this.failure;
     if (player.isValid) {
       if (this.isCleared) this.onClear?.();
-      await this.endGame(player);
+      if (!isStopping()) await this.endGame(player);
     }
   }
   getElapsedTime() {
@@ -5569,12 +6364,12 @@ var Mission3Manager = class {
         void this.showHint(ev.source).catch((error) => this.abort(error));
       }
     };
-    world9.afterEvents.itemUse.subscribe(this.itemUseHandler);
+    world14.afterEvents.itemUse.subscribe(this.itemUseHandler);
   }
   /** アイテム使用イベントの購読停止 */
   stopListeningOnUse() {
     if (!this.itemUseHandler) return;
-    world9.afterEvents.itemUse.unsubscribe(this.itemUseHandler);
+    world14.afterEvents.itemUse.unsubscribe(this.itemUseHandler);
     this.itemUseHandler = void 0;
   }
   startListeningOnInteract() {
@@ -5611,11 +6406,11 @@ var Mission3Manager = class {
         }
       }
     };
-    world9.afterEvents.playerInteractWithEntity.subscribe(this.onInteractHandler);
+    world14.afterEvents.playerInteractWithEntity.subscribe(this.onInteractHandler);
   }
   stopListeningOnInteract() {
     if (!this.onInteractHandler) return;
-    world9.afterEvents.playerInteractWithEntity.unsubscribe(this.onInteractHandler);
+    world14.afterEvents.playerInteractWithEntity.unsubscribe(this.onInteractHandler);
     this.onInteractHandler = void 0;
   }
   /** 判定 */
@@ -5635,7 +6430,7 @@ var Mission3Manager = class {
     } else {
       broadcastTitle("\xA7c\u3056\u3093\u306D\u3093\u30FB\u30FB\u30FB");
       player.playSound("edu.miss");
-      await system10.waitTicks(20);
+      await system15.waitTicks(20);
     }
   }
   abort(error) {
@@ -5645,12 +6440,13 @@ var Mission3Manager = class {
     this.wake?.();
   }
   async endGame(player) {
+    player.stopMusic();
     this.stopListeningOnInteract();
     this.stopListeningOnUse();
     if (this.hintOpen) uiManager.closeAllForms(player);
-    this.removeItem(player);
+    removeHint(player);
     if (this.isCleared) {
-      await system10.waitTicks(20);
+      await system15.waitTicks(20);
       if (!player.isValid) return;
       broadcastTitle("\xA7a\u30B2\u30FC\u30E0\u30AF\u30EA\u30A2\uFF01\uFF01");
       player.playSound("edu.clear");
@@ -5659,16 +6455,8 @@ var Mission3Manager = class {
       broadcastTitle("\xA7c\xA7l\u30B2\u30FC\u30E0\u30AA\u30FC\u30D0\u30FC\u30FB\u30FB\u30FB");
       player.playSound("edu.game_over");
     }
-    await system10.waitTicks(60);
+    await system15.waitTicks(60);
     if (player.isValid) await this.showResult(player);
-  }
-  removeItem(player) {
-    if (!player.isValid) return;
-    const inventory = player.getComponent("minecraft:inventory")?.container;
-    if (!inventory) return;
-    for (let slot = 0; slot < inventory.size; slot++) {
-      if (inventory.getItem(slot)?.typeId === "edu:hint") inventory.setItem(slot);
-    }
   }
   /** ヒント表示（アイテム使用時用） */
   async showHint(player) {
@@ -5712,7 +6500,7 @@ var Mission3Manager = class {
     const openedCount = this.openCount;
     const mistakeCount = openedCount - foundCount;
     const accuracy = openedCount > 0 ? Math.floor(foundCount / openedCount * 100) : 0;
-    const title = isCleared ? "\xA7a\u30B2\u30FC\u30E0\u30AF\u30EA\u30A2\uFF01\uFF01" : "\xA7c\u30B2\u30FC\u30E0\u30AA\u30FC\u30D0\u30FC\u30FB\u30FB\u30FB";
+    const title2 = isCleared ? "\xA7a\u30B2\u30FC\u30E0\u30AF\u30EA\u30A2\uFF01\uFF01" : "\xA7c\u30B2\u30FC\u30E0\u30AA\u30FC\u30D0\u30FC\u30FB\u30FB\u30FB";
     const resultText = isCleared ? "\xA7a\u3059\u3079\u3066\u306E\u30D7\u30EC\u30BC\u30F3\u30C8\u3092\u307F\u3064\u3051\u305F\u3088\uFF01" : "\xA7c\u3058\u304B\u3093\u304E\u308C\uFF01";
     const body = [
       resultText,
@@ -5735,7 +6523,7 @@ var Mission3Manager = class {
         `\xA76\xA7lTOTAL\uFF1A ${score.total}\u70B9`
       );
     }
-    const form = new ActionFormData2().title(title).body(body.join("\n")).button("\u3068\u3058\u308B");
+    const form = new ActionFormData2().title(title2).body(body.join("\n")).button("\u3068\u3058\u308B");
     await form.show(player);
   }
   reset(player) {
@@ -5748,7 +6536,7 @@ var Mission3Manager = class {
       try {
         this.landmarkManager.removeLandmarks();
       } finally {
-        this.removeItem(player);
+        removeHint(player);
       }
     }
     this.failure = void 0;
@@ -5788,38 +6576,20 @@ var Mission3Manager = class {
 };
 
 // scripts/managers/missionAccessManager.ts
-var ids = ["mission1", "mission2", "mission3"];
-var levels = ["lv1", "lv2", "lv3"];
 var clearedStates = ["MISSION1_CLEARED" /* MISSION1_CLEARED */, "MISSION2_CLEARED" /* MISSION2_CLEARED */, "MISSION3_CLEARED" /* MISSION3_CLEARED */];
 var routes = ["mission1", "mission2"];
-function load(player) {
-  const raw = player.getDynamicProperty(STORY_PROGRESS_PROPERTY);
-  const data = JSON.parse(raw === void 0 ? JSON.stringify(DEFAULT_STORY_PROGRESS) : String(raw));
-  if (!Object.values(StoryState).includes(data.state) || !ids.every((id) => levels.every((lv) => typeof data.missions?.[id]?.[lv] === "boolean"))) {
-    throw new Error("Invalid story progress");
-  }
-  return data;
-}
 function recordClear(player, id, lv) {
   const data = load(player);
   if (data.missions[id][lv]) return;
   data.missions[id][lv] = true;
   const cleared = clearedStates[ids.indexOf(id)];
   const states = Object.values(StoryState);
-  if (lv === "lv1" && states.indexOf(data.state) < states.indexOf(cleared)) data.state = cleared;
+  if (isMissionCleared(data.missions[id]) && states.indexOf(data.state) < states.indexOf(cleared)) data.state = cleared;
   player.setDynamicProperty(STORY_PROGRESS_PROPERTY, JSON.stringify(data));
-  if (lv === "lv1" && id !== "mission3") {
-    openNearby(player, data);
-    player.sendMessage(
-      id === "mission1" ? "\u3060\u3093\u308D\u306B \u306F\u3044\u3063\u3066 \u3053\u3046\u3058\u3087\u3046\u3078 \u3044\u3053\u3046\uFF01" : "\u3060\u3093\u308D\u306B \u306F\u3044\u3063\u3066 \u3084\u304B\u305F\u306B \u3082\u3069\u308D\u3046\uFF01"
-    );
-  }
 }
 async function chooseMission(player, id) {
   const data = load(player);
-  const previous = ids[ids.indexOf(id) - 1];
-  if (previous && !isMissionCleared(data.missions[previous])) {
-    player.sendMessage("\u307E\u3048\u306E \u30DF\u30C3\u30B7\u30E7\u30F3\u306E \u30EC\u30D9\u30EB1\u3092 \u30AF\u30EA\u30A2\u3057\u3088\u3046\uFF01");
+  if (!canStart(player, data, id)) {
     return;
   }
   const flags = data.missions[id];
@@ -5827,61 +6597,138 @@ async function chooseMission(player, id) {
   const form = new ActionFormData3().title("\u30DF\u30C3\u30B7\u30E7\u30F3 " + (ids.indexOf(id) + 1)).body("\u3061\u3087\u3046\u305B\u3093\u3059\u308B \u30EC\u30D9\u30EB\u3092 \u3048\u3089\u307C\u3046\uFF01");
   for (const lv2 of available) form.button("\u30EC\u30D9\u30EB " + lv2[2] + (flags[lv2] ? "  \xA7a\u30AF\u30EA\u30A2\uFF01" : ""));
   const result = await form.show(player);
-  if (result.canceled || result.selection === void 0 || !player.isValid) return;
+  if (isStopping() || result.canceled || result.selection === void 0 || !player.isValid) return;
   const lv = available[result.selection];
   if (!lv) return;
-  const onClear = () => recordClear(player, id, lv);
+  let firstClear = false;
+  const onClear = () => {
+    if (isStopping() || firstClear) return;
+    recordClear(player, id, lv);
+    firstClear = lv === "lv1" && !flags.lv1;
+  };
   const Manager = { mission1: Mission1StageManager, mission2: Mission2Manager, mission3: Mission3Manager }[id];
-  await new Manager(lv, onClear).runGame(player);
+  restoreStage();
+  player.setDynamicProperty(ACTIVITY, id);
+  try {
+    setCheckpoint(player, ["MISSION_1" /* MISSION_1 */, "MISSION_2" /* MISSION_2 */, "MISSION_3" /* MISSION_3 */][ids.indexOf(id)]);
+    setActionBar(player, "");
+    try {
+      await new Manager(lv, onClear).runGame(player);
+    } finally {
+      if (!isStopping()) playBgm(player, "edu.main_bgm");
+    }
+    if (firstClear && player.isValid && !isStopping()) {
+      if (id === "mission3") {
+        player.sendMessage({ translate: "message.story.mission3_cleared" });
+      } else {
+        const current = load(player);
+        openNearby(player, current);
+        try {
+          await playRoute(player, id, () => syncTree(current));
+        } finally {
+          syncTree(current);
+        }
+        if (player.isValid && !isStopping())
+          player.sendMessage({
+            translate: id === "mission1" ? "message.story.factory_wait" : "message.story.mission2_return"
+          });
+      }
+    }
+  } finally {
+    if (player.isValid && !isStopping()) {
+      player.setDynamicProperty(ACTIVITY, void 0);
+      guide(player, load(player));
+    }
+  }
 }
 function contains([a, b], p) {
   return ["x", "y", "z"].every((k) => p[k] >= Math.min(a[k], b[k]) && p[k] < Math.max(a[k], b[k]) + 1);
 }
 var opened = /* @__PURE__ */ new Set();
 function openNearby(player, data) {
+  const unlocked = isMissionCleared(data.missions.mission1);
   for (const id of routes) {
-    if (opened.has(id) || !isMissionCleared(data.missions[id])) continue;
+    const key = "edu:relock_" + id;
+    if (opened.has(id) || !unlocked && !world15.getDynamicProperty(key)) continue;
     const { bars } = fireplaces[id];
     const dim = player.dimension;
     try {
-      if (!bars.every((pos) => dim.getBlock(pos))) continue;
+      const [a, b] = bars;
+      const blocks = [];
+      for (let x = a.x; x <= b.x; x++)
+        for (let y = a.y; y <= b.y; y++)
+          for (let z = a.z; z <= b.z; z++) {
+            blocks.push(dim.getBlock({ x, y, z }));
+          }
+      if (blocks.some((block) => !block)) continue;
+      const materialKey = "edu:bars_" + id;
+      const saved = world15.getDynamicProperty(materialKey);
+      const types = typeof saved === "string" ? JSON.parse(saved) : [];
+      const isBar = (type) => /^minecraft:(iron|(?:waxed_)?(?:(?:exposed|weathered|oxidized)_)?copper)_bars$/.test(type);
+      if (unlocked) {
+        blocks.forEach((block, i) => {
+          if (block && isBar(block.typeId)) types[i] = block.typeId;
+        });
+        if (types.length) world15.setDynamicProperty(materialKey, JSON.stringify(types));
+        for (const block of blocks) if (block && isBar(block.typeId)) block.setType("minecraft:air");
+        if (blocks.some((block) => block && isBar(block.typeId))) continue;
+        opened.add(id);
+      } else {
+        blocks.forEach((block, i) => {
+          if (block?.typeId === "minecraft:air")
+            block.setType(types[i] ?? (id === "mission1" ? "minecraft:copper_bars" : "minecraft:iron_bars"));
+        });
+      }
+      world15.setDynamicProperty(key, void 0);
     } catch (error) {
       if (error instanceof LocationInUnloadedChunkError2) continue;
       throw error;
     }
-    dim.fillBlocks(new BlockVolume3(...bars), "minecraft:air", {
-      blockFilter: { includeTypes: ["minecraft:iron_bars"] }
-    });
-    opened.add(id);
   }
 }
 var insideLastTick = false;
+var moving = false;
+function isMoving() {
+  return moving;
+}
+function resetRoutes() {
+  opened.clear();
+  insideLastTick = false;
+  for (const id of routes) world15.setDynamicProperty("edu:relock_" + id, true);
+}
 function watchFireplaces(isBusy) {
-  let moving = false;
-  system11.runInterval(async () => {
+  system16.runInterval(async () => {
     if (moving) return;
-    const player = world10.getAllPlayers()[0];
+    const player = world15.getAllPlayers()[0];
     if (!player || player.dimension.id !== "minecraft:overworld") {
       insideLastTick = false;
       return;
     }
     const id = routes.find((key) => contains(fireplaces[key].bars, player.location));
+    if (isBusy()) {
+      insideLastTick = false;
+      return;
+    }
     const entered = !!id && !insideLastTick;
     insideLastTick = !!id;
-    if (isBusy() || !entered && (opened.size === routes.length || system11.currentTick % 20 !== 0)) return;
+    if (!entered && (opened.size === routes.length || system16.currentTick % 20 !== 0)) return;
     try {
       if (player.getDynamicProperty(STORY_PROGRESS_PROPERTY) === void 0) return;
       const data = load(player);
       openNearby(player, data);
-      if (!id || !entered || !opened.has(id) || !isMissionCleared(data.missions[id])) return;
+      if (!id || !entered || !opened.has(id) || !isMissionCleared(data.missions.mission1)) return;
       const { destination, arrivalYaw } = fireplaces[id];
       moving = true;
+      player.setDynamicProperty(ACTIVITY, "fireplace");
+      player.sendMessage({ translate: "message.story.fireplace" });
       await fadeTp(player, destination);
       if (arrivalYaw !== void 0 && player.isValid) player.setRotation({ x: 0, y: arrivalYaw });
+      if (player.isValid && !isStopping()) arrived(player, load(player), id);
     } catch (error) {
       console.warn(String(error));
       if (moving && player.isValid) player.sendMessage("\u3044\u3069\u3046\u3067\u304D\u306A\u304B\u3063\u305F\u3088\u3002\u3060\u3093\u308D\u306B \u3082\u3046\u3044\u3061\u3069 \u306F\u3044\u3063\u3066\u306D\u3002");
     } finally {
+      if (moving && player.isValid) player.setDynamicProperty(ACTIVITY, void 0);
       moving = false;
     }
   }, 1);
@@ -5891,7 +6738,7 @@ function buttonMission(pos) {
 }
 
 // scripts/main.ts
-system12.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
+system17.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   blockComponentRegistry.registerCustomComponent("edu:change_to_entity", {
     onPlayerInteract({ block, dimension }) {
       const type = block.typeId;
@@ -5910,9 +6757,11 @@ system12.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   });
 });
 var active = false;
-watchFireplaces(() => active);
-world11.afterEvents.buttonPush.subscribe(async ({ source, block }) => {
-  if (active || !(source instanceof Player10) || !source.isValid || block.dimension.id !== "minecraft:overworld") return;
+startStory(() => active || isMoving(), resetRoutes);
+watchFireplaces(() => active || isRecovering() || isPresenting());
+world16.afterEvents.buttonPush.subscribe(async ({ source, block }) => {
+  if (active || isPresenting() || isRecovering() || isMoving() || !(source instanceof Player16) || !source.isValid || block.dimension.id !== "minecraft:overworld")
+    return;
   const id = buttonMission(block.location);
   if (!id) return;
   active = true;
@@ -5925,8 +6774,8 @@ world11.afterEvents.buttonPush.subscribe(async ({ source, block }) => {
     active = false;
   }
 });
-world11.afterEvents.itemUse.subscribe(async ({ source, itemStack }) => {
-  if (!isTestMode || active || !source.isValid) return;
+world16.afterEvents.itemUse.subscribe(async ({ source, itemStack }) => {
+  if (!isTestMode || active || isPresenting() || !source.isValid) return;
   const type = itemStack.typeId;
   if (type !== MinecraftItemTypes.Stick && type !== MinecraftItemTypes.EndRod && type !== MinecraftItemTypes.BreezeRod)
     return;
@@ -5941,6 +6790,7 @@ world11.afterEvents.itemUse.subscribe(async ({ source, itemStack }) => {
     if (source.isValid) source.sendMessage("\u30B2\u30FC\u30E0\u3092 \u3061\u3085\u3046\u3057\u3057\u305F\u3088\u3002\u3082\u3046\u3044\u3061\u3069 \u3084\u3063\u3066\u307F\u3066\u306D\u3002");
   } finally {
     active = false;
+    if (!isRecovering()) playBgm(source, "edu.main_bgm");
   }
 });
 

@@ -12,7 +12,7 @@ export interface Fireplace {
 // 開始ボタン本体を指定し、仕分け用ボタンとは分ける。
 export const startButtons: Record<MissionId, Vector3> = {
   mission1: { x: -814, y: 72, z: 750 },
-  mission2: { x: -789, y: 34, z: 754 },
+  mission2: { x: -791, y: 32, z: 754 },
   mission3: { x: -815, y: 81, z: 760 },
 };
 
@@ -20,8 +20,8 @@ export const startButtons: Record<MissionId, Vector3> = {
 export const fireplaces: Record<"mission1" | "mission2", Fireplace> = {
   mission1: {
     bars: [
-      { x: -795, y: 71, z: 752 },
-      { x: -795, y: 72, z: 755 },
+      { x: -796, y: 71, z: 752 },
+      { x: -796, y: 72, z: 755 },
     ],
     destination: { x: -785.5, y: 33, z: 758 },
     arrivalYaw: 180,

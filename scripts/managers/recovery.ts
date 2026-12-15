@@ -28,6 +28,40 @@ export function setCheckpoint(player: Player, state: StoryState, move = false) {
   player.setSpawnPoint({ ...spawn, dimension });
 }
 
+const carpetKey = "edu:lv1_carpets";
+type Carpet = { x: number; y: number; z: number; typeId: string };
+
+export function hideCarpets() {
+  restoreCarpets();
+  const dim = world.getDimension("overworld");
+  const { spawnPointStage: start, stageOrigin, stageOffset } = mission1Config.lv1;
+  const carpets: Carpet[] = [];
+  for (let x = start.x; x <= stageOrigin.x + stageOffset.x; x++) {
+    for (let z = start.z; z <= stageOrigin.z + stageOffset.z; z++) {
+      const pos = { x, y: start.y, z };
+      const block = dim.getBlock(pos);
+      if (!block) throw new Error("Mission1: chunk unavailable");
+      if (/^minecraft:(?:[a-z_]+_)?carpet$/.test(block.typeId)) carpets.push({ ...pos, typeId: block.typeId });
+    }
+  }
+  if (!carpets.length) return;
+  world.setDynamicProperty(carpetKey, JSON.stringify(carpets));
+  for (const pos of carpets) dim.getBlock(pos)?.setType("minecraft:air");
+}
+
+export function restoreCarpets() {
+  const saved = world.getDynamicProperty(carpetKey);
+  if (typeof saved !== "string") return;
+  const dim = world.getDimension("overworld");
+  for (const pos of JSON.parse(saved) as Carpet[]) {
+    const block = dim.getBlock(pos);
+    if (!block) throw new Error("Mission1: chunk unavailable");
+    if (block.typeId === "minecraft:air") block.setType(pos.typeId);
+    else if (block.typeId !== pos.typeId) throw new Error("Mission1: carpet position occupied");
+  }
+  world.setDynamicProperty(carpetKey, undefined);
+}
+
 function region(lv: GameLevel, lava: boolean) {
   const { stageOrigin: p, stageOffset: size } = mission1Config[lv];
   return {
@@ -83,4 +117,5 @@ export function cleanup(player: Player) {
     for (const entity of dim.getEntities({ tags: [tag] })) if (entity.isValid) entity.remove();
   }
   restoreStage();
+  restoreCarpets();
 }

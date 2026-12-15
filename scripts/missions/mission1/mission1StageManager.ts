@@ -1,5 +1,6 @@
+import { playBgm, stopBeforeMission } from "../../utils/music";
 import { missionCoordinates } from "../../managers/worldSettings";
-import { backupStage, restoreStage, isStopping } from "../../managers/recovery";
+import { hideCarpets, restoreCarpets, backupStage, restoreStage, isStopping } from "../../managers/recovery";
 import {
   EntityDamageCause,
   EntityHurtAfterEvent,
@@ -38,6 +39,7 @@ export class Mission1StageManager {
     const previousCoordinates = world.gameRules.showCoordinates;
     try {
       missionCoordinates(this.lv !== "lv1");
+      if (this.lv === "lv1") hideCarpets();
       await this.play(player);
     } finally {
       missionCoordinates(previousCoordinates);
@@ -45,6 +47,10 @@ export class Mission1StageManager {
         player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, movement);
         player.stopMusic();
         setActionBar(player, "");
+      }
+      if (this.lv === "lv1") {
+        restoreStage();
+        restoreCarpets();
       }
     }
   }
@@ -67,7 +73,9 @@ export class Mission1StageManager {
     }
 
     broadcastTitle("§6ゲームスタート！！");
-    player.playMusic("edu.mission1_bgm", { loop: true });
+    await stopBeforeMission(player);
+    if (isStopping() || !player.isValid) return;
+    playBgm(player, "edu.mission1_bgm");
     await system.waitTicks(30);
     if (isStopping()) return;
     if (!player.isValid) throw new Error("Player left");
@@ -442,5 +450,7 @@ export class Mission1StageManager {
     broadcastTitle("§aゲームクリア！！");
     player.playSound("edu.clear");
     player.spawnParticle("edu:snowman", player.location);
+    // タイトルは 2 + 100 + 4 tick、クリア音は約 2.93 秒。
+    await system.waitTicks(106);
   }
 }

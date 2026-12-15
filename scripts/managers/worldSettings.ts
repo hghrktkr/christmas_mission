@@ -43,9 +43,28 @@ export function missionCoordinates(visible: boolean) {
   if (world.gameRules.showCoordinates !== visible) world.gameRules.showCoordinates = visible;
 }
 
+// 変更要求後はサーバー側が既に Adventure でも明示的に再適用する。
+function reapplyAdventure(player: Player) {
+  system.run(() => {
+    if (locked && player.isValid) player.setGameMode(GameMode.Adventure);
+  });
+}
+
 export function watchSettings() {
   world.beforeEvents.playerGameModeChange.subscribe((event) => {
-    if (locked && event.toGameMode !== GameMode.Adventure) event.cancel = true;
+    if (!locked || event.toGameMode === GameMode.Adventure) return;
+    // キャンセルだけではクライアント側に変更先の表示が残る場合に備える。
+    const player = event.player;
+    try {
+      event.toGameMode = GameMode.Adventure;
+    } catch {
+      event.cancel = true;
+    }
+    reapplyAdventure(player);
+  });
+  world.afterEvents.playerGameModeChange.subscribe(({ player, toGameMode }) => {
+    if (!locked || toGameMode === GameMode.Adventure) return;
+    reapplyAdventure(player);
   });
   world.afterEvents.gameRuleChange.subscribe(({ rule }) => enforceRule(rule));
   // 設定画面などからイベントを通らずに変更された場合の再確認。
